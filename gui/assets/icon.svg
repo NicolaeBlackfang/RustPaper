@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1f3a33"/>
+      <stop offset="100%" stop-color="#12151a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8fe0b8"/>
+      <stop offset="100%" stop-color="#4ea57d"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="56" fill="url(#bg)"/>
+  <rect x="44" y="60" width="168" height="112" rx="18" fill="none" stroke="#7fcfa8" stroke-width="6" opacity="0.9"/>
+  <rect x="56" y="72" width="144" height="88" rx="10" fill="#0f1418"/>
+  <path d="M112 96 L152 116 L112 136 Z" fill="url(#accent)"/>
+  <circle cx="176" cy="164" r="18" fill="#1a2a24" stroke="#7fcfa8" stroke-width="4"/>
+  <path d="M169 164 C169 158 173 154 178 154 C181 154 183 155 185 157 C183 160 182 163 182 166 C182 169 183 172 185 175 C183 177 181 178 178 178 C173 178 169 174 169 168 Z" fill="#8fe0b8" opacity="0.9"/>
+  <rect x="92" y="184" width="72" height="6" rx="3" fill="#7fcfa8" opacity="0.35"/>
+</svg>

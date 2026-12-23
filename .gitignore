@@ -1,0 +1,15 @@
+# Rust / build
+/target/
+**/target/
+
+# Tauri generated
+/gui/src-tauri/gen/
+
+# Logs / temp
+*.log
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a problem with RustPaper
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. RustPaper is Linux + Wayland only.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open RustPaper
+        2. Select video...
+        3. Click Apply...
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distro / Desktop / Session
+      placeholder: Arch Linux, KDE Plasma 6, Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / output
+      description: Include player log or terminal output if relevant.
+      render: text

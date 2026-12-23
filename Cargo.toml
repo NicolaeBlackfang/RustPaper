@@ -1,0 +1,18 @@
+[workspace]
+members = [".", "gui/src-tauri"]
+resolver = "2"
+
+[package]
+name = "rustpaper"
+version = "0.1.0"
+edition = "2021"
+description = "Low-RAM live video wallpaper for Wayland (wlr-layer-shell) - RustPaper"
+license = "GPL-3.0-only"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+memmap2 = "0.9"
+nix = { version = "0.29", features = ["fs", "mman", "signal"] }

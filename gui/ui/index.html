@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RustPaper</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2.5" y="4.5" width="19" height="12" rx="2.5" stroke="#8FE0B8" stroke-width="1.5"/>
+            <path d="M10 8.5L14 10.8L10 13.1V8.5Z" fill="#8FE0B8"/>
+            <path d="M7 19H17" stroke="#8FE0B8" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="title">RustPaper</div>
+          <div class="subtitle">Minimal live wallpaper for Wayland</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="status-pill" id="runPill"><span class="dot" id="runDot"></span><span id="runText">Stopped</span></div>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="left">
+        <div class="card">
+          <div class="card-head">
+            <h2>Library</h2>
+            <span class="muted">Pick any folder</span>
+          </div>
+          <div class="row">
+            <input id="folderInput" class="input" placeholder="Folder path..." />
+            <button class="btn" id="btnBrowseFolder">Browse</button>
+            <button class="btn" id="btnRefresh">Refresh</button>
+          </div>
+          <div class="row mt8">
+            <input id="filterInput" class="input" placeholder="Filter videos..." />
+            <button class="btn ghost" id="btnOpenFile">Open file…</button>
+            <button class="btn ghost" id="btnOpenFolder">Open folder</button>
+          </div>
+        </div>
+
+        <div class="card list-card">
+          <div class="card-head">
+            <h2>Media <span class="count" id="count">0</span></h2>
+            <span class="muted">Double-click to apply</span>
+          </div>
+          <div id="mediaList" class="media-list"></div>
+        </div>
+      </section>
+
+      <section class="right">
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Settings</h2>
+            <span class="muted">Saved on apply</span>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label>Speed / FPS cap <span class="muted">(0 = original)</span></label>
+              <span class="value" id="fpsValue">Original</span>
+            </div>
+            <input type="range" id="fpsRange" min="0" max="60" value="0" />
+            <p class="help">Original keeps natural timing. Cap FPS only to save CPU/GPU.</p>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label>Resolution <span class="muted">(0 = native)</span></label>
+              <span class="value" id="resValue">Native</span>
+            </div>
+            <div class="grid2">
+              <input id="widthInput" class="input" type="number" min="0" step="2" placeholder="Width (0)" />
+              <input id="heightInput" class="input" type="number" min="0" step="2" placeholder="Height (0)" />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-row"><label>Output <span class="muted">(empty = auto)</span></label></div>
+            <input id="outputInput" class="input" placeholder="e.g. HDMI-A-1 / eDP-1" />
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Mute wallpaper</div>
+              <div class="muted small">Recommended for background playback</div>
+            </div>
+            <button class="switch on" id="muteSwitch" aria-pressed="true"><span></span></button>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Autostart on startup</div>
+              <div class="muted small">Start last wallpaper when you log in</div>
+            </div>
+            <button class="switch" id="autoSwitch" aria-pressed="false"><span></span></button>
+          </div>
+
+          <div class="divider"></div>
+          <div class="label-row"><label>Quick presets</label></div>
+          <div class="presets">
+            <button class="btn small" id="presetOriginal">Original speed</button>
+            <button class="btn small" id="presetBalanced">Balanced (20 fps)</button>
+            <button class="btn small" id="presetLow">Low RAM (720p/15)</button>
+          </div>
+          <p class="help" id="ramNote">~8.3 MB frame buffer @ 1920x1080 (player only).</p>
+        </div>
+
+        <div class="card actions-card">
+          <div class="card-head">
+            <h2>Control</h2>
+            <span class="muted">Wallpaper keeps running when window is minimized/closed</span>
+          </div>
+          <div class="row">
+            <button class="btn primary" id="btnApply">Apply wallpaper</button>
+            <button class="btn danger" id="btnStop">Stop</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-left">
+        <span class="muted">Status</span>
+        <span id="statusMsg" class="status-msg">Ready.</span>
+      </div>
+      <div class="footer-right muted truncate" id="footerRight">No media selected</div>
+    </footer>
+  </div>
+  <script src="./main.js"></script>
+</body>
+</html>
