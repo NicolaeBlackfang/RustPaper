@@ -56,9 +56,9 @@ pub fn run(opts: &Options) {
             | zwlr_layer_surface_v1::Anchor::Left
             | zwlr_layer_surface_v1::Anchor::Right,
     );
-    // A wallpaper must not reserve work area (0) and must let all pointer input
-    // pass through to the desktop icons, dock, and widgets underneath.
-    layer_surface.set_exclusive_zone(0);
+    // Negative exclusive zone sizes the surface to the full output (not just the
+    // work area left over by panels), keeping the wallpaper at the video's exact size.
+    layer_surface.set_exclusive_zone(-1);
     layer_surface.set_keyboard_interactivity(zwlr_layer_surface_v1::KeyboardInteractivity::None);
     let empty_input = compositor.create_region(&qh, ());
     surface.set_input_region(Some(&empty_input));
