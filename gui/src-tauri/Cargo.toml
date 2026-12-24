@@ -1,6 +1,6 @@
 [package]
 name = "rustpaper-gui"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "RustPaper GUI (Tauri)"
 license = "GPL-3.0-only"
@@ -23,6 +23,7 @@ windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_System_Threading",
 ] }
+sha2 = "0.10"
 
 [features]
 default = ["custom-protocol"]

@@ -6,7 +6,7 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject,
     EndPaint, GetDC, ReleaseDC, SelectObject, SetStretchBltMode, StretchBlt,
-    BITMAPINFO, BITMAPINFOHEADER, HGDIOBJ, BI_RGB, DIB_RGB_COLORS, HALFTONE,
+    BITMAPINFO, BITMAPINFOHEADER, HGDIOBJ, BI_RGB, COLORONCOLOR, DIB_RGB_COLORS, HALFTONE,
     PAINTSTRUCT, SRCCOPY,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -165,6 +165,15 @@ impl WallpaperSurface {
         unsafe { std::slice::from_raw_parts_mut(self.bits as *mut u8, len) }
     }
 
+    fn stretch_mode(&self) -> i32 {
+        // 1:1 blit needs no color averaging; HALFTONE is only useful when scaling.
+        if self.frame_width as i32 == self.win_width && self.frame_height as i32 == self.win_height {
+            COLORONCOLOR
+        } else {
+            HALFTONE
+        }
+    }
+
     /// Copy the DIB to the visible desktop window, stretching if render size is smaller.
     pub fn present(&self) {
         if self.hwnd.is_null() || self.closed.load(Ordering::Relaxed) {
@@ -173,7 +182,7 @@ impl WallpaperSurface {
         unsafe {
             let hdc = GetDC(self.hwnd);
             if !hdc.is_null() {
-                SetStretchBltMode(hdc, HALFTONE);
+                SetStretchBltMode(hdc, self.stretch_mode());
                 StretchBlt(
                     hdc, 0, 0, self.win_width, self.win_height,
                     self.hdc_mem, 0, 0, self.frame_width as i32, self.frame_height as i32,
@@ -241,7 +250,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                 let mut ps = PAINTSTRUCT::default();
                 let hdc = BeginPaint(hwnd, &mut ps);
                 if !hdc.is_null() {
-                    SetStretchBltMode(hdc, HALFTONE);
+                    SetStretchBltMode(hdc, s.stretch_mode());
                     StretchBlt(
                         hdc, 0, 0, s.win_width, s.win_height,
                         s.hdc_mem, 0, 0, s.frame_width as i32, s.frame_height as i32,
@@ -269,7 +278,9 @@ unsafe fn desktop_parent() -> HWND {
     let progman = FindWindowW(wide("Progman").as_ptr(), null());
     if !progman.is_null() {
         // Ask Explorer to spawn the WorkerW host (no-op on systems that already have it).
-        SendMessageTimeoutW(progman, WM_SHOW_DESKTOP, 0, 0, SMTO_NORMAL, 1000, null_mut());
+        // 0x052C with wParam=0xD is the Win32 message Explorer uses to reveal WorkerW.
+        SendMessageTimeoutW(progman, WM_SHOW_DESKTOP, 0xD, 0, SMTO_NORMAL, 1000, null_mut());
+        SendMessageTimeoutW(progman, WM_SHOW_DESKTOP, 0xD, 1, SMTO_NORMAL, 1000, null_mut());
     }
 
     // If Progman itself hosts SHELLDLL_DefView, parent directly to it.

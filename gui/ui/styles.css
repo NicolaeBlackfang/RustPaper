@@ -28,7 +28,9 @@ button { min-width: 0; }
 .logo svg { width: 24px; height: 24px; display: block; }
 .title { font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: .2px; }
 .subtitle { margin-top: 5px; font-size: 12px; color: var(--muted); }
-.topbar-right { flex: 0 0 auto; }
+.topbar-right { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
+.update-banner { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border-radius: 999px; background: #21382f; border: 1px solid #3c6e58; color: #d9f4e4; font-size: 12px; }
+.update-banner[hidden] { display: none; }
 .status-pill { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 999px; background: #161a20; border: 1px solid var(--line); color: var(--muted); font-size: 13px; min-width: 110px; justify-content: center; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #6f7682; box-shadow: 0 0 0 3px rgba(111,118,130,.12); flex: 0 0 auto; }
 .dot.on { background: var(--accent); box-shadow: 0 0 0 3px rgba(125,207,163,.12); }

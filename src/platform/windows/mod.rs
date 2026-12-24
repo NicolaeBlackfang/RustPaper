@@ -36,10 +36,6 @@ pub fn run(opts: &Options) {
             std::process::exit(1);
         }
     };
-    // DIB dimensions are rounded to even numbers by WallpaperSurface.
-    let frame_bytes = surface.frame_width as usize * surface.frame_height as usize * 4;
-    let mut frame = vec![0u8; frame_bytes];
-
     let mut extra_dirs = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
@@ -71,7 +67,8 @@ pub fn run(opts: &Options) {
                 break;
             }
             surface.pump_messages();
-            match decoder.read_frame(&mut frame) {
+            // Decode directly into the DIB section: no intermediate frame Vec.
+            match decoder.read_frame(surface.frame_buffer()) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
                 Err(e) => {
@@ -79,7 +76,6 @@ pub fn run(opts: &Options) {
                     break;
                 }
             }
-            surface.frame_buffer().copy_from_slice(&frame);
             surface.present();
         }
 

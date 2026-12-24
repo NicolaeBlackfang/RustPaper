@@ -15,6 +15,8 @@ mod windows;
 use windows as imp;
 
 pub use imp::{is_autostart_enabled, player_running, set_autostart, stop_player};
+#[cfg(target_os = "windows")]
+pub use imp::bundled_ffmpeg;
 
 pub fn runtime_dir() -> PathBuf {
     let base = if cfg!(target_os = "windows") {

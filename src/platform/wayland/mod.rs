@@ -99,8 +99,6 @@ pub fn run(opts: &Options) {
                 std::process::exit(1);
             }
         };
-        let mut frame = vec![0u8; decoder.frame_bytes()];
-
         loop {
             if signal::should_stop() || state.closed {
                 break;
@@ -108,7 +106,8 @@ pub fn run(opts: &Options) {
             event_queue.dispatch_pending(&mut state).ok();
             let _ = conn.flush();
 
-            match decoder.read_frame(&mut frame) {
+            // Decode directly into the mapped SHM buffer: no intermediate frame Vec.
+            match decoder.read_frame(shm_buf.data_mut()) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => break, // restart loop
                 Err(e) => {
@@ -117,7 +116,6 @@ pub fn run(opts: &Options) {
                 }
             }
 
-            shm_buf.data_mut().copy_from_slice(&frame);
             surface.attach(Some(&shm_buf.buffer), 0, 0);
             surface.damage_buffer(0, 0, width as i32, height as i32);
             surface.commit();

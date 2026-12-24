@@ -23,6 +23,10 @@
         </div>
       </div>
       <div class="topbar-right">
+        <div class="update-banner" id="updateBanner" hidden>
+          <span id="updateText">Update available</span>
+          <button class="btn small" id="btnUpdate">Update now</button>
+        </div>
         <div class="status-pill" id="runPill"><span class="dot" id="runDot"></span><span id="runText">Stopped</span></div>
       </div>
     </header>
@@ -111,7 +115,7 @@
             <button class="btn small" id="presetBalanced">Balanced (20 fps)</button>
             <button class="btn small" id="presetLow">Low RAM (720p/15)</button>
           </div>
-          <p class="help" id="ramNote">~8.3 MB frame buffer @ 1920x1080 (player only).</p>
+          <p class="help" id="ramNote">~90 MB RAM @ 1920x1080 (player + decoder, measured).</p>
         </div>
 
         <div class="card actions-card">

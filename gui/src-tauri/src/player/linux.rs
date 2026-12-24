@@ -149,6 +149,9 @@ pub fn write_autostart(cfg: &Config, _resource_dir: Option<&Path>) -> Result<(),
 
 pub fn set_autostart(enabled: bool, cfg: &Config, _resource_dir: Option<&Path>) -> Result<(), String> {
     if enabled {
+        if cfg.last_video.is_empty() {
+            return Err("Pick a video before enabling autostart.".into());
+        }
         write_service(cfg)?;
         let st = Command::new("systemctl")
             .args(["--user", "enable", "rustpaper.service"])

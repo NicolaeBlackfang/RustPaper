@@ -51,8 +51,8 @@ It focuses on low RAM usage, simple controls, and native background rendering wi
 
 | Platform | Asset | Notes |
 | --- | --- | --- |
-| Linux x86_64 | `RustPaper-v0.1.0-linux-x86_64.tar.gz` | Includes player, GUI, `install.sh`, icon & docs (v0.1.0, still compatible) |
-| Windows 10/11 x86_64 | `RustPaper_0.2.0_x64-setup.exe` | NSIS installer bundling player + GUI + GPL `ffmpeg.exe` |
+| Linux x86_64 | `RustPaper-v0.2.1-linux-x86_64.tar.gz` | Includes player, GUI, `install.sh`, icon & docs |
+| Windows 10/11 x86_64 | `RustPaper_0.2.1_x64-setup.exe` | NSIS installer bundling player + GUI + GPL `ffmpeg.exe` + auto-updater |
 
 The Windows installer is built by [`.github/workflows/windows.yml`](.github/workflows/windows.yml) on `windows-latest`. You can download it from a tagged release or from the workflow run artifacts; verify it with `SHA256SUMS.txt`.
 
@@ -61,7 +61,7 @@ The Windows installer is built by [`.github/workflows/windows.yml`](.github/work
 ## Features
 
 - Native wallpaper rendering: Wayland layer-shell on Linux, desktop host window on Windows 10/11
-- Low RAM design (roughly one frame buffer + decoder overhead)
+- Low RAM design (~90 MB RSS at 1080p for player + decoder; single-threaded ffmpeg, zero-copy frame decode)
 - Original video speed by default (`fps = 0` / `--fps 0`)
 - Optional FPS cap (for lower CPU/GPU/power use)
 - Resolution override (or native screen resolution)
@@ -75,6 +75,8 @@ The Windows installer is built by [`.github/workflows/windows.yml`](.github/work
   - apply / stop wallpaper
   - save settings & toggle autostart
   - wallpaper keeps running when the GUI is minimized or closed
+- **Windows auto-updater:** checks GitHub Releases on startup, verifies `SHA256SUMS.txt`, installs the latest NSIS setup silently, and relaunches the app (resuming the player if it was running)
+- **Linux updates:** manual via `install.sh` or `git pull` + rebuild (see [Updating](#updating))
 
 ## Requirements
 
@@ -153,6 +155,30 @@ rustpaper.exe --file "C:\Videos\loop.mp4" --output all  # span all monitors
 
 Stop with `Ctrl+C` or from the GUI.
 
+## Updating
+
+### Windows 10/11 (automatic)
+
+Open RustPaper — if a newer release is available, an **Update available: vX.Y.Z** banner appears in the top bar. Click **Update now**: the app downloads the installer from GitHub Releases, verifies its SHA256 against `SHA256SUMS.txt`, stops the player, installs silently after the GUI closes, and relaunches RustPaper (resuming playback if it was running).
+
+### Linux (manual)
+
+No automatic updater — replace the installed binaries from a release or rebuild from git:
+
+```bash
+# From a release tarball:
+tar -xzf RustPaper-vX.Y.Z-linux-x86_64.tar.gz
+cd RustPaper-vX.Y.Z-linux-x86_64
+./install.sh
+
+# Or from a git checkout:
+cd RustPaper && git pull
+cargo build --release -p rustpaper -p rustpaper-gui
+install -m 755 target/release/rustpaper target/release/rustpaper-gui ~/.local/bin/
+```
+
+Restart `rustpaper-gui` afterwards; your config and autostart service remain intact.
+
 ## Autostart & Config
 
 | Item | Linux | Windows |
@@ -204,6 +230,7 @@ Stop with `Ctrl+C` or from the GUI.
 - Stopping the wallpaper destroys the desktop overlay window; your original static wallpaper is untouched.
 - No pause-on-fullscreen/battery behavior yet (kept intentionally minimal).
 - On some Wayland/WebKitGTK setups, the GUI may use an XWayland fallback for stability.
+- On KDE Plasma Wayland, KWin stacks `wlr-layer-shell` `Background` surfaces in the same desktop layer as Plasma's desktop. Our surface passes all pointer input through (so icons/buttons remain clickable), but a fullscreen wallpaper can still paint visually over desktop icons; sitting behind them requires a Plasma wallpaper plugin (planned).
 - The Windows installer bundles a GPL build of `ffmpeg`; see [LICENSE](LICENSE) and ffmpeg's own license notices.
 
 ## Contributing

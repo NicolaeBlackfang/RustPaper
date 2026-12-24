@@ -79,8 +79,11 @@ fn find_running_pid() -> Option<i32> {
     let out = cmd.output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     for line in text.lines() {
-        let first = line.split(',').next()?.trim().trim_matches('"');
-        if let Ok(pid) = first.parse::<i32>() {
+        // CSV columns: "Image Name","PID","Session Name","Session#","Mem Usage"
+        let mut cols = line.split(',');
+        let _name = cols.next()?;
+        let pid = cols.next()?.trim().trim_matches('"');
+        if let Ok(pid) = pid.parse::<i32>() {
             return Some(pid);
         }
     }
@@ -183,6 +186,9 @@ pub fn write_autostart(cfg: &Config, resource_dir: Option<&Path>) -> Result<(), 
 
 pub fn set_autostart(enabled: bool, cfg: &Config, resource_dir: Option<&Path>) -> Result<(), String> {
     if enabled {
+        if cfg.last_video.is_empty() {
+            return Err("Pick a video before enabling autostart.".into());
+        }
         write_run_entry(cfg, resource_dir)
     } else {
         let _ = reg(&["delete", RUN_KEY, "/v", RUN_VALUE, "/f"]);

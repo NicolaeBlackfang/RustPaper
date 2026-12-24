@@ -83,3 +83,27 @@ pub fn open_folder(path: String) -> Result<(), String> {
     Command::new(program).arg(&path).spawn().map_err(|e| e.to_string())?;
     Ok(())
 }
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub fn check_update() -> Option<crate::updater::UpdateInfo> {
+    crate::updater::check_update()
+}
+
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub fn install_update(app: tauri::AppHandle, info: crate::updater::UpdateInfo) -> Result<(), String> {
+    crate::updater::install_update(app, info)
+}
+
+#[cfg(not(target_os = "windows"))]
+#[tauri::command]
+pub fn check_update() -> Option<()> {
+    None
+}
+
+#[cfg(not(target_os = "windows"))]
+#[tauri::command]
+pub fn install_update() -> Result<(), String> {
+    Err("Automatic updates are Windows-only. On Linux, update via install.sh or git pull + cargo build.".into())
+}

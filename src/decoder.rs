@@ -6,8 +6,6 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 pub struct Decoder {
     child: Child,
     reader: BufReader<ChildStdout>,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    frame_bytes: usize,
 }
 
 impl Decoder {
@@ -29,13 +27,18 @@ impl Decoder {
             .arg("-loglevel").arg("error")
             .arg("-nostdin")
             .arg("-fflags").arg("nobuffer")
+            // Single-threaded decoding + filtering avoids ffmpeg's large per-thread
+            // reference-frame pools; at 1080p this cuts decoder RSS roughly in half
+            // with no change in output quality.
+            .arg("-filter_threads").arg("1")
+            .arg("-threads").arg("1")
             .arg("-stream_loop").arg("-1")
             .arg("-re")
             .arg("-i").arg(video)
             .arg("-map").arg("0:v:0")
             .arg("-an")
             .arg("-vf").arg(&vf)
-            .arg("-threads").arg("2")
+            .arg("-threads").arg("1")
             .arg("-f").arg("rawvideo")
             .arg("-pix_fmt").arg("bgra")
             .arg("pipe:1");
@@ -63,17 +66,12 @@ impl Decoder {
         };
 
         let stdout = child.stdout.take().expect("ffmpeg stdout");
-        let frame_bytes = width as usize * height as usize * 4;
         Ok(Self {
             child,
-            reader: BufReader::with_capacity(frame_bytes.max(4096) * 2, stdout),
-            frame_bytes,
+            // Small buffer: read_exact then fills the caller's frame buffer directly,
+            // avoiding a 2-frame (16+ MB at 1080p) heap allocation inside BufReader.
+            reader: BufReader::with_capacity(64 * 1024, stdout),
         })
-    }
-
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    pub fn frame_bytes(&self) -> usize {
-        self.frame_bytes
     }
 
     /// Reads exactly one BGRA frame, or returns `UnexpectedEof` when the stream ends.

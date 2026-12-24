@@ -3,6 +3,8 @@
 mod commands;
 mod config;
 mod player;
+#[cfg(target_os = "windows")]
+mod updater;
 
 use std::sync::{Arc, Mutex};
 
@@ -41,7 +43,9 @@ fn main() {
             commands::set_autostart_cmd,
             commands::pick_folder_cmd,
             commands::pick_file_cmd,
-            commands::open_folder
+            commands::open_folder,
+            commands::check_update,
+            commands::install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

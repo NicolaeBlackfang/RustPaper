@@ -52,14 +52,18 @@ function updateRamNote() {
   let w = parseInt($('widthInput').value || '0', 10) || 0;
   let h = parseInt($('heightInput').value || '0', 10) || 0;
   if (!(w > 0 && h > 0)) { w = 1920; h = 1080; }
-  const mb = (w * h * 4) / (1024 * 1024);
-  $('ramNote').textContent = `~${mb.toFixed(1)} MB frame buffer @ ${w}x${h} (player only).`;
+  const mb = Math.round(10 + (w * h) / (1920 * 1080) * 80);
+  $('ramNote').textContent = `~${mb} MB RAM @ ${w}x${h} (player + decoder, measured).`;
 }
 
 function render(payload) {
   state = payload;
-  if (payload.config?.last_video && !selectedPath) selectedPath = payload.config.last_video;
-  if (payload.config?.last_video) selectedPath = payload.config.last_video;
+  // Keep the user's current list selection across periodic state refreshes;
+  // fall back to the saved video only when the selection is empty or gone.
+  const paths = (payload.videos || []).map(v => v.path);
+  if (!selectedPath || (paths.length && !paths.includes(selectedPath))) {
+    selectedPath = payload.config?.last_video || '';
+  }
 
   $('runDot').classList.toggle('on', !!payload.running);
   $('runText').textContent = payload.running ? 'Running' : 'Stopped';
@@ -215,7 +219,33 @@ async function setAutostart(enabled) {
   }
 }
 
+let pendingUpdate = null;
+
+async function checkForUpdates() {
+  try {
+    const info = await invoke('check_update');
+    if (!info) return;
+    pendingUpdate = info;
+    $('updateText').textContent = `Update available: v${info.version}`;
+    $('updateBanner').hidden = false;
+  } catch (_) { /* offline or Linux: ignore */ }
+}
+
+async function installUpdate() {
+  if (!pendingUpdate || busy) return;
+  busy = true;
+  setStatus('Downloading and installing update...', 'info');
+  try {
+    await invoke('install_update', { info: pendingUpdate });
+  } catch (e) {
+    setStatus(`Update failed: ${e}`, 'err');
+  } finally {
+    busy = false;
+  }
+}
+
 function wire() {
+  $('btnUpdate').addEventListener('click', installUpdate);
   $('btnBrowseFolder').addEventListener('click', pickFolder);
   $('btnRefresh').addEventListener('click', async () => { await saveConfigOnly(); await refreshState(); setStatus('Refreshed.', 'info'); });
   $('btnOpenFile').addEventListener('click', pickFile);
@@ -246,4 +276,5 @@ window.addEventListener('DOMContentLoaded', async () => {
   await refreshState();
   setStatus('Ready.', 'info');
   setInterval(refreshState, 2500);
+  checkForUpdates();
 });

@@ -11,7 +11,7 @@ Please keep changes focused, lightweight, and compatible with the project's low-
 ## Code layout
 
 - Player (`src/`): `main.rs` is only the entrypoint. CLI parsing, config, decoding, signal handling, and platform backends live in separate modules (`src/cli.rs`, `src/config.rs`, `src/decoder.rs`, `src/signal.rs`, `src/platform/wayland/`, `src/platform/windows/`).
-- GUI (`gui/src-tauri/src/`): split into `config.rs`, `commands.rs`, and `player/{mod,linux,windows}.rs`. Keep platform-specific code behind `#[cfg(...)]` modules.
+- GUI (`gui/src-tauri/src/`): split into `config.rs`, `commands.rs`, `player/{mod,linux,windows}.rs`, and `updater.rs` (Windows). Keep platform-specific code behind `#[cfg(...)]` modules.
 - Frontend (`gui/ui/`): plain HTML/CSS/JS, no build step.
 
 ## Before opening an issue
