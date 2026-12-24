@@ -51,8 +51,8 @@ It focuses on low RAM usage, simple controls, and native background rendering wi
 
 | Platform | Asset | Notes |
 | --- | --- | --- |
-| Linux x86_64 | `RustPaper-v0.1.0-linux-x86_64.tar.gz` | Includes player, GUI, `install.sh`, icon & docs |
-| Windows 10/11 x86_64 | `RustPaper-<version>-win64-setup.exe` | NSIS installer bundling player + GUI + GPL `ffmpeg.exe` |
+| Linux x86_64 | `RustPaper-v0.1.0-linux-x86_64.tar.gz` | Includes player, GUI, `install.sh`, icon & docs (v0.1.0, still compatible) |
+| Windows 10/11 x86_64 | `RustPaper_0.2.0_x64-setup.exe` | NSIS installer bundling player + GUI + GPL `ffmpeg.exe` |
 
 The Windows installer is built by [`.github/workflows/windows.yml`](.github/workflows/windows.yml) on `windows-latest`. You can download it from a tagged release or from the workflow run artifacts; verify it with `SHA256SUMS.txt`.
 
