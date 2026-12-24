@@ -25,7 +25,7 @@ jobs:
       - name: Install Node (for Tauri CLI)
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Install Tauri CLI
         run: npm install -g @tauri-apps/cli@2
@@ -33,8 +33,17 @@ jobs:
       - name: Download GPL ffmpeg for Windows
         shell: pwsh
         run: |
-          $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
-          Invoke-WebRequest -Uri $url -OutFile ffmpeg.zip
+          $headers = @{ 'User-Agent' = 'RustPaper-CI'; 'Accept' = 'application/vnd.github+json' }
+          $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest' -Headers $headers
+          # Prefer a versioned static GPL build (e.g. ffmpeg-n9.1-...-win64-gpl-9.1.zip).
+          $asset = $rel.assets | Where-Object { $_.name -match 'win64-gpl-\d+\.zip$' } |
+            Sort-Object -Property name -Descending | Select-Object -First 1
+          if (-not $asset) {
+            $asset = $rel.assets | Where-Object { $_.name -match 'win64-gpl\.zip$' } | Select-Object -First 1
+          }
+          if (-not $asset) { throw 'No GPL win64 ffmpeg asset found' }
+          Write-Host "Using $($asset.name)"
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile ffmpeg.zip
           Expand-Archive ffmpeg.zip -DestinationPath ffmpeg_tmp
           $ff = Get-ChildItem ffmpeg_tmp -Filter ffmpeg.exe -Recurse | Select-Object -First 1
           if (-not $ff) { throw "ffmpeg.exe not found in archive" }
