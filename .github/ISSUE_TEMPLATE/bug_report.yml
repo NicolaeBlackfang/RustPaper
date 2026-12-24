@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. RustPaper is Linux + Wayland only.
+        Thanks for reporting a bug. RustPaper supports Linux (Wayland) and Windows 10/11.
   - type: textarea
     id: what-happened
     attributes:
@@ -24,10 +24,10 @@ body:
     validations:
       required: true
   - type: input
-    id: distro
+    id: os
     attributes:
-      label: Distro / Desktop / Session
-      placeholder: Arch Linux, KDE Plasma 6, Wayland
+      label: OS / Desktop / Session
+      placeholder: Linux: Arch, KDE Plasma 6, Wayland | Windows: Windows 11 23H2
     validations:
       required: true
   - type: textarea

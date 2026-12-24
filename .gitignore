@@ -16,3 +16,6 @@ Thumbs.db
 
 # Release artifacts
 /dist/
+
+# Windows bundle resources (staged by CI)
+/gui/src-tauri/resources/

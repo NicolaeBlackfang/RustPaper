@@ -4,28 +4,34 @@ Thanks for your interest in improving RustPaper.
 
 ## Project scope
 
-RustPaper is a **Linux-only** live video wallpaper for **Wayland** (KDE Plasma / wlroots `wlr-layer-shell`) with a low-RAM Rust player and a Tauri GUI controller.
+RustPaper is a low-RAM live video wallpaper for **Linux (Wayland, `wlr-layer-shell`)** and **Windows 10/11 (desktop host window)**, with a small Rust player and a Tauri GUI controller.
 
 Please keep changes focused, lightweight, and compatible with the project's low-RAM goal.
+
+## Code layout
+
+- Player (`src/`): `main.rs` is only the entrypoint. CLI parsing, config, decoding, signal handling, and platform backends live in separate modules (`src/cli.rs`, `src/config.rs`, `src/decoder.rs`, `src/signal.rs`, `src/platform/wayland/`, `src/platform/windows/`).
+- GUI (`gui/src-tauri/src/`): split into `config.rs`, `commands.rs`, and `player/{mod,linux,windows}.rs`. Keep platform-specific code behind `#[cfg(...)]` modules.
+- Frontend (`gui/ui/`): plain HTML/CSS/JS, no build step.
 
 ## Before opening an issue
 
 - Search existing issues first.
-- Include your distro, desktop environment/session (Wayland), GPU, and logs when reporting bugs.
+- Include your OS, version, desktop environment/session (Wayland on Linux), GPU, and logs.
 - For wallpaper playback issues, include:
   - the video format/codec
   - the command you used
-  - output of `systemctl --user status rustpaper.service --no-pager` (if using the service)
-  - logs from `${XDG_RUNTIME_DIR:-/run/user/$UID}/rustpaper/player.log`
+  - Linux: output of `systemctl --user status rustpaper.service --no-pager` (if using the service) and `${XDG_RUNTIME_DIR:-/run/user/$UID}/rustpaper/player.log`
+  - Windows: `%LOCALAPPDATA%\rustpaper\player.log` and whether the bundled `ffmpeg.exe` was used
 
 ## Development setup
 
 ### Requirements
 
-- Linux + Wayland session with `wlr-layer-shell` support
 - Rust toolchain (`cargo`, `rustc`)
-- `ffmpeg` and `ffprobe`
-- Tauri Linux dependencies (WebKitGTK 4.1 / GTK stack)
+- `ffmpeg` and `ffprobe` (on Windows, `ffmpeg.exe` can be bundled in `gui/src-tauri/resources/`)
+- For Linux GUI builds: Wayland session with `wlr-layer-shell` support and Tauri Linux dependencies (WebKitGTK 4.1 / GTK stack)
+- For Windows GUI bundling: Windows 10/11 + [Tauri CLI v2](https://v2.tauri.app/start/prerequisites/)
 
 Arch Linux (typical):
 
@@ -43,6 +49,13 @@ cargo build --release -p rustpaper
 cargo build --release --manifest-path gui/src-tauri/Cargo.toml
 ```
 
+Cross-checking the Windows player from Linux:
+
+```bash
+rustup target add x86_64-pc-windows-gnu
+cargo check -p rustpaper --target x86_64-pc-windows-gnu
+```
+
 ### Run locally
 
 ```bash
@@ -55,8 +68,8 @@ cargo build --release --manifest-path gui/src-tauri/Cargo.toml
 
 - Keep PRs small and focused.
 - Explain the problem and the fix.
-- Test on a real Wayland session when possible.
-- Do not commit build artifacts (`target/` is ignored).
+- Test on the relevant platform(s) when possible.
+- Do not commit build artifacts (`target/`, `dist/`, or staged `gui/src-tauri/resources/` are ignored).
 - Update `README.md` when behavior/options change.
 
 ## Commit style
@@ -64,7 +77,8 @@ cargo build --release --manifest-path gui/src-tauri/Cargo.toml
 Clear commit messages are appreciated, for example:
 
 - `fix: handle ffmpeg decode failure gracefully`
-- `gui: improve settings layout`
+- `windows: add WorkerW desktop host window`
+- `refactor: split player main.rs into modules`
 - `docs: update install instructions`
 
 ## Code of Conduct

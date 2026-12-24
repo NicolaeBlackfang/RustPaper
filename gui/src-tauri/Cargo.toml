@@ -17,8 +17,12 @@ serde_json = "1"
 toml = "0.8"
 dirs = "5"
 rfd = "0.15"
-tiny_http = "0.12"
-urlencoding = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+] }
 
 [features]
 default = ["custom-protocol"]

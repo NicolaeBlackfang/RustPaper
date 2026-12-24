@@ -1,0 +1,19 @@
+{
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "publisher": "Sajid Asim",
+    "licenseFile": "../../LICENSE",
+    "resources": {
+      "resources/rustpaper.exe": "rustpaper.exe",
+      "resources/ffmpeg.exe": "ffmpeg.exe"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}

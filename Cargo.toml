@@ -6,13 +6,26 @@ resolver = "2"
 name = "rustpaper"
 version = "0.1.0"
 edition = "2021"
-description = "Low-RAM live video wallpaper for Wayland (wlr-layer-shell) - RustPaper"
+description = "Low-RAM live video wallpaper for Wayland (Linux) and Windows 10/11"
 license = "GPL-3.0-only"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+dirs = "5"
+
+[target.'cfg(target_os = "linux")'.dependencies]
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 memmap2 = "0.9"
 nix = { version = "0.29", features = ["fs", "mman", "signal"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Console",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+] }

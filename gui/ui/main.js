@@ -6,7 +6,6 @@ let state = {
   running: false,
   autostart: false,
   player_pid: null,
-  media_port: 0,
 };
 let selectedPath = '';
 let busy = false;
@@ -18,6 +17,7 @@ function setStatus(msg, kind = 'info') {
   el.className = `status-msg ${kind}`;
 }
 function fmtMb(n) { return `${(Math.round(n * 10) / 10).toFixed(1)} MB`; }
+function baseName(p) { return (p || '').split(/[\\/]/).pop() || ''; }
 function esc(s) { return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 function configFromUI() {
@@ -80,7 +80,7 @@ function render(payload) {
   updateRamNote();
 
   renderList();
-  $('footerRight').textContent = selectedPath ? selectedPath.split('/').pop() : 'No media selected';
+  $('footerRight').textContent = selectedPath ? baseName(selectedPath) : 'No media selected';
 }
 
 function renderList() {
@@ -111,7 +111,7 @@ function renderList() {
     el.addEventListener('click', () => {
       selectedPath = el.getAttribute('data-path') || '';
       renderList();
-      $('footerRight').textContent = selectedPath ? selectedPath.split('/').pop() : 'No media selected';
+      $('footerRight').textContent = selectedPath ? baseName(selectedPath) : 'No media selected';
     });
     el.addEventListener('dblclick', () => {
       selectedPath = el.getAttribute('data-path') || '';
@@ -149,7 +149,7 @@ async function applyWallpaper() {
   try {
     const payload = await invoke('apply_wallpaper', { config: cfg });
     render(payload);
-    const name = (cfg.last_video.split('/').pop() || 'video');
+    const name = baseName(cfg.last_video) || 'video';
     setStatus(`Playing: ${name}`, 'ok');
   } catch (e) {
     setStatus(`Apply failed: ${e}`, 'err');
@@ -193,9 +193,9 @@ async function pickFile() {
       selectedPath = path;
       const cfg = configFromUI();
       cfg.last_video = path;
-      const parts = path.split('/');
+      const parts = path.split(/[\\/]/);
       parts.pop();
-      if (parts.length) cfg.folder = parts.join('/');
+      if (parts.length) cfg.folder = parts.join(/\\/.test(path) ? '\\' : '/');
       $('folderInput').value = cfg.folder;
       const payload = await invoke('save_config', { config: cfg });
       render(payload);
