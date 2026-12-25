@@ -17,6 +17,17 @@ use windows as imp;
 pub use imp::{active_video, is_autostart_enabled, player_running, set_autostart, stop_player};
 #[cfg(target_os = "windows")]
 pub use imp::bundled_ffmpeg;
+#[cfg(not(target_os = "windows"))]
+pub fn bundled_ffmpeg(_: Option<&Path>) -> Option<PathBuf> {
+    None
+}
+
+#[cfg(not(target_os = "windows"))]
+pub use linux::backend_name as system_backend;
+#[cfg(target_os = "windows")]
+pub fn system_backend() -> &'static str {
+    "Win32 desktop (Progman/WorkerW)"
+}
 
 pub fn runtime_dir() -> PathBuf {
     let base = if cfg!(target_os = "windows") {

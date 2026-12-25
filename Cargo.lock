@@ -3001,7 +3001,7 @@ dependencies = [
 
 [[package]]
 name = "rustpaper"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "clap",
  "dirs 5.0.1",
@@ -3015,7 +3015,7 @@ dependencies = [
 
 [[package]]
 name = "rustpaper-gui"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "dirs 5.0.1",
  "rfd 0.15.4",
@@ -3027,6 +3027,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-shell",
  "toml 0.8.2",
+ "wayland-client",
  "windows-sys 0.101.0",
 ]
 

@@ -51,8 +51,8 @@ It focuses on low RAM usage, simple controls, and native background rendering wi
 
 | Platform | Asset | Notes |
 | --- | --- | --- |
-| Linux x86_64 | `RustPaper-v0.2.1-linux-x86_64.tar.gz` | Includes player, GUI, `install.sh`, icon & docs |
-| Windows 10/11 x86_64 | `RustPaper_0.2.1_x64-setup.exe` | NSIS installer bundling player + GUI + GPL `ffmpeg.exe` + auto-updater |
+| Linux x86_64 | `RustPaper-v0.3.0-linux-x86_64.tar.gz` | Includes player, GUI, `install.sh`, icon, Plasma plugin & docs |
+| Windows 10/11 x86_64 | `RustPaper_0.3.0_x64-setup.exe` | NSIS installer bundling player + GUI + GPL `ffmpeg.exe` + auto-updater |
 
 The Windows installer is built by [`.github/workflows/windows.yml`](.github/workflows/windows.yml) on `windows-latest`. You can download it from a tagged release or from the workflow run artifacts; verify it with `SHA256SUMS.txt`.
 
@@ -69,10 +69,11 @@ The Windows installer is built by [`.github/workflows/windows.yml`](.github/work
 - Autostart on login:
   - Linux: user `systemd` service
   - Windows: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
-- Minimal Tauri GUI:
-  - browse any folder
-  - pick a video
-  - apply / stop wallpaper
+- Minimal Tauri GUI with a sidebar for **Wallpaper**, **About** (builder & backend details) and **License** (GPL-3.0-only):
+  - browse any folder (folder picker only; pick videos from the list)
+  - monitor dropdown listing detected displays with resolutions, plus Auto (and All monitors on Windows)
+  - resolution fields auto-filled from the video's detected resolution, editable to downscale
+  - apply / stop wallpaper, active-video indicator
   - save settings & toggle autostart
   - wallpaper keeps running when the GUI is minimized or closed
 - **Windows auto-updater:** checks GitHub Releases on startup, verifies `SHA256SUMS.txt`, installs the latest NSIS setup silently, and relaunches the app (resuming the player if it was running)
@@ -136,11 +137,12 @@ npx @tauri-apps/cli@2 build
 ```
 
 What you can do in the GUI:
-- choose a folder containing videos
-- select a video (double-click to apply)
-- set FPS (`0 = original speed`), resolution, output, mute
-- enable/disable autostart
-- apply/stop wallpaper
+- switch sidebar modules: **Wallpaper** (settings), **About** (builder, version, platform/backend, links), **License** (GPL-3.0-only summary and full text link)
+- choose a folder containing videos and select a video from the list (double-click to apply)
+- pick a detected monitor from the **Monitor / Output** dropdown (Auto, or All monitors on Windows)
+- review the auto-filled video resolution and change width/height to downscale (or click **Native** for 0 = native)
+- set FPS (`0 = original speed`), mute, quick presets, autostart
+- apply/stop wallpaper and see which video is currently active
 
 ### CLI (player)
 

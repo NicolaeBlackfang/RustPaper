@@ -31,109 +31,198 @@
       </div>
     </header>
 
-    <main class="main">
-      <section class="left">
-        <div class="card">
-          <div class="card-head">
-            <h2>Library</h2>
-            <span class="muted">Pick any folder</span>
-          </div>
-          <div class="row">
-            <input id="folderInput" class="input" placeholder="Folder path..." />
-            <button class="btn" id="btnBrowseFolder">Browse</button>
-            <button class="btn" id="btnRefresh">Refresh</button>
-          </div>
-          <div class="row mt8">
-            <input id="filterInput" class="input" placeholder="Filter videos..." />
-            <button class="btn ghost" id="btnOpenFile">Open file…</button>
-            <button class="btn ghost" id="btnOpenFolder">Open folder</button>
-          </div>
+    <div class="shell">
+      <nav class="sidebar" aria-label="Modules">
+        <div class="nav-heading">Modules</div>
+        <button class="nav-item active" data-module="wallpaper" type="button">
+          <span class="nav-icon" aria-hidden="true">▣</span><span>Wallpaper</span>
+        </button>
+        <button class="nav-item" data-module="about" type="button">
+          <span class="nav-icon" aria-hidden="true">ℹ</span><span>About</span>
+        </button>
+        <button class="nav-item" data-module="license" type="button">
+          <span class="nav-icon" aria-hidden="true">§</span><span>License</span>
+        </button>
+        <div class="sidebar-foot">
+          <div class="side-version" id="sideVersion">v0.3.0</div>
+          <div class="muted small truncate" id="sideBackend">Detecting backend…</div>
         </div>
+      </nav>
 
-        <div class="card list-card">
-          <div class="card-head">
-            <h2>Media <span class="count" id="count">0</span></h2>
-            <span class="muted">Double-click to apply</span>
-          </div>
-          <div id="mediaList" class="media-list"></div>
-        </div>
-      </section>
-
-      <section class="right">
-
-        <div class="card">
-          <div class="card-head">
-            <h2>Settings</h2>
-            <span class="muted">Saved on apply</span>
-          </div>
-
-          <div class="field">
-            <div class="label-row">
-              <label>Speed / FPS cap <span class="muted">(0 = original)</span></label>
-              <span class="value" id="fpsValue">Original</span>
+      <main class="main">
+        <!-- Module: Wallpaper -->
+        <section class="module active" id="module-wallpaper">
+          <div class="left">
+            <div class="card">
+              <div class="card-head">
+                <h2>Library</h2>
+                <span class="muted">Pick any folder</span>
+              </div>
+              <div class="row">
+                <input id="folderInput" class="input" placeholder="Folder path..." />
+                <button class="btn" id="btnBrowseFolder">Browse</button>
+                <button class="btn" id="btnRefresh">Refresh</button>
+              </div>
+              <div class="row mt8">
+                <input id="filterInput" class="input" placeholder="Filter videos..." />
+                <button class="btn ghost" id="btnOpenFolder">Open folder</button>
+              </div>
             </div>
-            <input type="range" id="fpsRange" min="0" max="60" value="0" />
-            <p class="help">Original keeps natural timing. Cap FPS only to save CPU/GPU.</p>
-          </div>
 
-          <div class="field">
-            <div class="label-row">
-              <label>Resolution <span class="muted">(0 = native)</span></label>
-              <span class="value" id="resValue">Native</span>
-            </div>
-            <div class="grid2">
-              <input id="widthInput" class="input" type="number" min="0" step="2" placeholder="Width (0)" />
-              <input id="heightInput" class="input" type="number" min="0" step="2" placeholder="Height (0)" />
+            <div class="card list-card">
+              <div class="card-head">
+                <h2>Media <span class="count" id="count">0</span></h2>
+                <span class="muted">Double-click to apply</span>
+              </div>
+              <div id="mediaList" class="media-list"></div>
             </div>
           </div>
 
-          <div class="field">
-            <div class="label-row"><label>Output <span class="muted">(empty = auto)</span></label></div>
-            <input id="outputInput" class="input" placeholder="e.g. HDMI-A-1 / \\.\DISPLAY1 / all" />
-          </div>
+          <div class="right">
+            <div class="card">
+              <div class="card-head">
+                <h2>Settings</h2>
+                <span class="muted">Saved on apply</span>
+              </div>
 
-          <div class="toggle-row">
-            <div>
-              <div class="toggle-label">Mute wallpaper</div>
-              <div class="muted small">Recommended for background playback</div>
+              <div class="field">
+                <div class="label-row">
+                  <label>Speed / FPS cap <span class="muted">(0 = original)</span></label>
+                  <span class="value" id="fpsValue">Original</span>
+                </div>
+                <input type="range" id="fpsRange" min="0" max="60" value="0" />
+                <p class="help">Original keeps natural timing. Cap FPS only to save CPU/GPU.</p>
+              </div>
+
+              <div class="field">
+                <div class="label-row">
+                  <label>Monitor / Output</label>
+                  <span class="value" id="outputValue">Auto</span>
+                </div>
+                <select id="outputSelect" class="input select"></select>
+                <p class="help" id="outputHelp">Choose a detected monitor, or Auto for the primary one.</p>
+              </div>
+
+              <div class="field">
+                <div class="label-row">
+                  <label>Resolution <span class="muted" id="resDetected">(from video)</span></label>
+                  <button class="btn small ghost" id="btnNativeRes" type="button">Native</button>
+                </div>
+                <div class="grid2">
+                  <input id="widthInput" class="input" type="number" min="0" step="2" placeholder="Width" />
+                  <input id="heightInput" class="input" type="number" min="0" step="2" placeholder="Height" />
+                </div>
+                <p class="help">Filled from the selected video's resolution; change it here to downscale. <span class="value" id="resValue">Native</span></p>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-label">Mute wallpaper</div>
+                  <div class="muted small">Recommended for background playback</div>
+                </div>
+                <button class="switch on" id="muteSwitch" aria-pressed="true"><span></span></button>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-label">Autostart on startup</div>
+                  <div class="muted small">Start last wallpaper when you log in</div>
+                </div>
+                <button class="switch" id="autoSwitch" aria-pressed="false"><span></span></button>
+              </div>
+
+              <div class="divider"></div>
+              <div class="label-row"><label>Quick presets</label></div>
+              <div class="presets">
+                <button class="btn small" id="presetOriginal">Original speed</button>
+                <button class="btn small" id="presetBalanced">Balanced (20 fps)</button>
+                <button class="btn small" id="presetLow">Low RAM (720p/15)</button>
+              </div>
+              <p class="help" id="ramNote">~105 MB RAM @ 1920x1080 (player + decoder, measured).</p>
             </div>
-            <button class="switch on" id="muteSwitch" aria-pressed="true"><span></span></button>
-          </div>
 
-          <div class="toggle-row">
-            <div>
-              <div class="toggle-label">Autostart on startup</div>
-              <div class="muted small">Start last wallpaper when you log in</div>
+            <div class="card actions-card">
+              <div class="card-head">
+                <h2>Control</h2>
+                <span class="muted">Wallpaper keeps running when window is minimized/closed</span>
+              </div>
+              <div class="active-row">
+                <span class="muted">Active wallpaper</span>
+                <span class="active-name truncate" id="activeName">None</span>
+              </div>
+              <div class="row">
+                <button class="btn primary" id="btnApply">Apply wallpaper</button>
+                <button class="btn danger" id="btnStop">Stop</button>
+              </div>
             </div>
-            <button class="switch" id="autoSwitch" aria-pressed="false"><span></span></button>
+          </div>
+        </section>
+
+        <!-- Module: About -->
+        <section class="module info" id="module-about">
+          <div class="card">
+            <div class="card-head">
+              <h2>About RustPaper</h2>
+              <span class="muted" id="aboutVersion">v0.3.0</span>
+            </div>
+            <p class="lead" id="aboutDescription">A minimal, low-RAM live video wallpaper for Linux and Windows.</p>
+            <div class="about-grid">
+              <div class="kv"><span class="muted">Builder</span><strong id="aboutAuthor">NicolaeBlackfang</strong></div>
+              <div class="kv"><span class="muted">License</span><strong id="aboutLicense">GPL-3.0-only</strong></div>
+              <div class="kv"><span class="muted">Platform</span><strong id="aboutPlatform">—</strong></div>
+              <div class="kv"><span class="muted">Active backend</span><strong id="aboutBackend">—</strong></div>
+            </div>
+            <div class="divider"></div>
+            <div class="label-row"><label>Links</label></div>
+            <div class="presets">
+              <button class="btn small" id="btnRepo" type="button">GitHub repository</button>
+              <button class="btn small" id="btnReleases" type="button">Releases</button>
+              <button class="btn small" id="btnIssues" type="button">Report an issue</button>
+            </div>
           </div>
 
-          <div class="divider"></div>
-          <div class="label-row"><label>Quick presets</label></div>
-          <div class="presets">
-            <button class="btn small" id="presetOriginal">Original speed</button>
-            <button class="btn small" id="presetBalanced">Balanced (20 fps)</button>
-            <button class="btn small" id="presetLow">Low RAM (720p/15)</button>
+          <div class="card">
+            <div class="card-head">
+              <h2>How it works</h2>
+              <span class="muted">Small by design</span>
+            </div>
+            <ul class="bullets">
+              <li><strong>Two small pieces:</strong> a tiny Rust player plus a minimal Tauri control GUI — no browser engine in the wallpaper itself.</li>
+              <li><strong>Low RAM:</strong> single-threaded ffmpeg (or gst-launch-1.0) decodes straight into a shared-memory/Win32 DIB surface; ~105 MB at 1080p with the GUI closed.</li>
+              <li><strong>KDE Plasma:</strong> a native wallpaper plugin keeps the video in the real desktop layer, so icons stay above it and desktop menus work normally.</li>
+              <li><strong>Other Wayland:</strong> a click-through <code>zwlr_layer_shell_v1</code> background surface; <strong>Windows:</strong> a desktop-window host behind the icons.</li>
+              <li><strong>One video at a time</strong>, original speed by default (<code>fps = 0</code>), optional FPS cap and resolution downscale.</li>
+            </ul>
           </div>
-          <p class="help" id="ramNote">~105 MB RAM @ 1920x1080 (player + decoder, measured).</p>
-        </div>
+        </section>
 
-        <div class="card actions-card">
-          <div class="card-head">
-            <h2>Control</h2>
-            <span class="muted">Wallpaper keeps running when window is minimized/closed</span>
+        <!-- Module: License -->
+        <section class="module info" id="module-license">
+          <div class="card">
+            <div class="card-head">
+              <h2>License</h2>
+              <span class="muted">GNU GPL v3, only</span>
+            </div>
+            <p class="lead">RustPaper is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, <strong>version 3 only</strong>.</p>
+            <p class="muted body-text">Copyright (C) 2026 NicolaeBlackfang. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.</p>
+            <div class="divider"></div>
+            <div class="label-row"><label>What this means</label></div>
+            <ul class="bullets">
+              <li><strong>Freedom to use, study, modify and share</strong> the source code and binaries.</li>
+              <li><strong>Same-license rule:</strong> if you distribute a modified version, it must also be GPL-3.0-only and include the source.</li>
+              <li><strong>Source availability:</strong> you must offer the Corresponding Source with any distributed binary.</li>
+              <li><strong>No warranty</strong>, plus an explicit patent grant from contributors.</li>
+              <li><strong>No LGPL/GPLv2 upgrade:</strong> this project is licensed GPL-3.0-only (not "or later").</li>
+            </ul>
+            <div class="divider"></div>
+            <div class="presets">
+              <button class="btn small primary" id="btnFullLicense" type="button">Open full license text</button>
+              <button class="btn small" id="btnGpl" type="button">About GPL-3.0</button>
+            </div>
           </div>
-          <div class="active-row">
-            <span class="muted">Active wallpaper</span>
-            <span class="active-name truncate" id="activeName">None</span>
-          </div>
-          <div class="row">
-            <button class="btn primary" id="btnApply">Apply wallpaper</button>
-            <button class="btn danger" id="btnStop">Stop</button>
-          </div>
-        </div>
-      </section>
-    </main>
+        </section>
+      </main>
+    </div>
 
     <footer class="footer">
       <div class="footer-left">

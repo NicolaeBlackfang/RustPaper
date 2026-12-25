@@ -3,6 +3,7 @@
 mod commands;
 mod config;
 mod player;
+mod system;
 #[cfg(target_os = "windows")]
 mod updater;
 
@@ -42,7 +43,10 @@ fn main() {
             commands::stop_wallpaper,
             commands::set_autostart_cmd,
             commands::pick_folder_cmd,
-            commands::pick_file_cmd,
+            commands::list_outputs,
+            commands::probe_video,
+            commands::app_info,
+            commands::open_external,
             commands::open_folder,
             commands::check_update,
             commands::install_update

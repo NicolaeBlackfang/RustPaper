@@ -88,6 +88,15 @@ pub fn restore_plasma_if_kde() {
     }
 }
 
+pub fn backend_name() -> &'static str {
+    match backend_override().as_str() {
+        "layer-shell" => "Wayland layer-shell (forced)",
+        "plasma" if is_kde_desktop() => "KDE Plasma wallpaper plugin (required)",
+        _ if is_plasma_session() => "KDE Plasma wallpaper plugin",
+        _ => "Wayland layer-shell",
+    }
+}
+
 fn qdbus_bin() -> &'static str {
     for c in ["qdbus6", "qdbus-qt6", "qdbus"] {
         if let Ok(out) = Command::new("which").arg(c).output() {

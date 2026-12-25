@@ -37,7 +37,7 @@ RUSTPAPER_BACKEND=layer-shell rustpaper-gui
 - **Original speed by default** (`fps = 0`); optional FPS cap and resolution downscale apply to the layer-shell player.
 - In Plasma plugin mode, playback is handled by QtMultimedia: the selected video, mute and fill mode apply; FPS/resolution caps and output selection apply to the layer-shell player instead.
 - On KDE, autostart is persisted by Plasma's wallpaper config; the legacy `rustpaper.service` is disabled so only one video starts at login. On other wlroots compositors, autostart uses a single-user `rustpaper.service` with one `--file` argument.
-- The GUI shows the active video with an **ACTIVE** badge and under **Active wallpaper**.
+- The GUI shows the active video with an **ACTIVE** badge and under **Active wallpaper**, lists detected monitors in the **Monitor / Output** dropdown, and fills the resolution fields from the selected video's detected resolution (editable to downscale).
 - The layer-shell player handles compositor resize events (e.g. panel show/hide, monitor mode change) by recreating its SHM buffer and restarting the decoder, and waits for `wl_buffer.release` before destroying old buffers.
 
 ## Troubleshooting

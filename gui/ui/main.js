@@ -8,8 +8,13 @@ let state = {
   player_pid: null,
   active_video: '',
 };
+let outputs = [];
+let appInfo = null;
+let probedDims = {};
+let resAutoPath = '';
 let selectedPath = '';
 let busy = false;
+let pendingUpdate = null;
 
 const $ = (id) => document.getElementById(id);
 function setStatus(msg, kind = 'info') {
@@ -20,6 +25,7 @@ function setStatus(msg, kind = 'info') {
 function fmtMb(n) { return `${(Math.round(n * 10) / 10).toFixed(1)} MB`; }
 function baseName(p) { return (p || '').split(/[\\/]/).pop() || ''; }
 function esc(s) { return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function isWindows() { return !!(appInfo && appInfo.platform.startsWith('Windows')); }
 function updateFooter() {
   const active = state.active_video || '';
   $('footerRight').textContent = active
@@ -36,7 +42,7 @@ function configFromUI() {
     width: parseInt($('widthInput').value || '0', 10) || 0,
     height: parseInt($('heightInput').value || '0', 10) || 0,
     mute: $('muteSwitch').classList.contains('on'),
-    output: $('outputInput').value.trim(),
+    output: $('outputSelect').value.trim(),
   };
 }
 
@@ -64,10 +70,73 @@ function updateRamNote() {
   $('ramNote').textContent = `~${mb} MB RAM @ ${w}x${h} (player + decoder, measured).`;
 }
 
-function render(payload) {
+let outputsSig = '';
+function renderOutputs() {
+  const saved = state.config?.output || '';
+  const sig = JSON.stringify([saved, outputs, isWindows()]);
+  if (sig === outputsSig) return;
+  outputsSig = sig;
+  const sel = $('outputSelect');
+  const options = [{ value: '', label: 'Auto (first monitor)' }];
+  if (isWindows()) options.push({ value: 'all', label: 'All monitors' });
+  for (const o of outputs) {
+    options.push({ value: o.name, label: `${o.name} · ${o.width}x${o.height}` });
+  }
+  if (saved && saved !== 'all' && !outputs.some(o => o.name === saved)) {
+    options.push({ value: saved, label: `${saved} (saved)` });
+  }
+  sel.innerHTML = options
+    .map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`)
+    .join('');
+  sel.value = saved;
+  $('outputValue').textContent = options.find(o => o.value === sel.value)?.label || 'Auto';
+  $('outputHelp').textContent = outputs.length
+    ? `${outputs.length} monitor${outputs.length > 1 ? 's' : ''} detected. Auto uses the primary one.`
+    : 'No monitors detected; Auto uses the primary one (or type a name in the config file).';
+}
+
+async function loadSystemInfo() {
+  try {
+    const [outs, info] = await Promise.all([invoke('list_outputs'), invoke('app_info')]);
+    outputs = outs || [];
+    appInfo = info;
+    $('sideVersion').textContent = `v${info.version}`;
+    $('sideBackend').textContent = info.backend;
+    $('aboutVersion').textContent = `v${info.version}`;
+    $('aboutDescription').textContent = info.description;
+    $('aboutAuthor').textContent = info.author;
+    $('aboutLicense').textContent = info.license;
+    $('aboutPlatform').textContent = info.platform;
+    $('aboutBackend').textContent = info.backend;
+    renderOutputs();
+  } catch (e) {
+    setStatus(`System info failed: ${e}`, 'err');
+  }
+}
+
+async function ensureResolutionFor(path, force = false) {
+  if (!path || (!force && resAutoPath === path)) return;
+  resAutoPath = path;
+  let dims = probedDims[path];
+  if (dims === undefined) {
+    try { dims = await invoke('probe_video', { path }); }
+    catch (_) { dims = null; }
+    probedDims[path] = dims;
+  }
+  if (dims && dims.width > 0 && dims.height > 0 && resAutoPath === path) {
+    $('widthInput').value = dims.width;
+    $('heightInput').value = dims.height;
+    $('resDetected').textContent = `Detected: ${dims.width}x${dims.height}`;
+  } else {
+    $('resDetected').textContent = '(from video)';
+  }
+  updateResLabel();
+  updateRamNote();
+  renderList();
+}
+
+function render(payload, syncInputs = true) {
   state = payload;
-  // Keep the user's current list selection across periodic state refreshes;
-  // fall back to the active/saved video only when the selection is empty or gone.
   const paths = (payload.videos || []).map(v => v.path);
   if (!selectedPath || (paths.length && !paths.includes(selectedPath))) {
     selectedPath = payload.active_video || payload.config?.last_video || '';
@@ -81,14 +150,16 @@ function render(payload) {
   activeEl.title = active || '';
   activeEl.classList.toggle('live', !!active);
 
+  renderOutputs();
   const ae = document.activeElement;
   const editing = ae && (ae.tagName === 'INPUT');
-  if (!editing) {
+  if (syncInputs && !editing) {
     $('folderInput').value = payload.config.folder || '';
     $('fpsRange').value = payload.config.fps ?? 0;
-    $('widthInput').value = payload.config.width || 0;
-    $('heightInput').value = payload.config.height || 0;
-    $('outputInput').value = payload.config.output || '';
+    if (!resAutoPath) {
+      $('widthInput').value = payload.config.width || 0;
+      $('heightInput').value = payload.config.height || 0;
+    }
   }
   setSwitch('muteSwitch', !!payload.config.mute);
   setSwitch('autoSwitch', !!payload.autostart);
@@ -115,12 +186,14 @@ function renderList() {
   list.innerHTML = videos.map(v => {
     const sel = v.path === selectedPath;
     const isActive = !!active && v.path === active;
+    const dims = probedDims[v.path];
+    const dimStr = dims ? ` · ${dims.width}x${dims.height}` : '';
     return `
       <div class="media-item ${sel ? 'selected' : ''} ${isActive ? 'active' : ''}" data-path="${esc(v.path)}">
         <div class="media-icon">${isActive ? '▶' : (sel ? '✓' : (v.is_video ? '▢' : '▣'))}</div>
         <div style="min-width:0">
           <div class="media-name" title="${esc(v.name)}">${esc(v.name)}</div>
-          <div class="media-meta">${esc(v.ext || 'MEDIA')}${isActive ? ' <span class="active-tag">ACTIVE</span>' : ''}</div>
+          <div class="media-meta">${esc(v.ext || 'MEDIA')}${esc(dimStr)}${isActive ? ' <span class="active-tag">ACTIVE</span>' : ''}</div>
         </div>
         <div class="media-size">${fmtMb(v.size_mb)}</div>
       </div>`;
@@ -131,6 +204,7 @@ function renderList() {
       selectedPath = el.getAttribute('data-path') || '';
       renderList();
       updateFooter();
+      ensureResolutionFor(selectedPath);
     });
     el.addEventListener('dblclick', () => {
       selectedPath = el.getAttribute('data-path') || '';
@@ -140,11 +214,10 @@ function renderList() {
   });
 }
 
-
 async function refreshState() {
   try {
     const payload = await invoke('get_state');
-    render(payload);
+    render(payload, false);
   } catch (e) {
     setStatus(`Error: ${e}`, 'err');
   }
@@ -153,7 +226,7 @@ async function refreshState() {
 async function saveConfigOnly() {
   try {
     const payload = await invoke('save_config', { config: configFromUI() });
-    render(payload);
+    render(payload, true);
   } catch (e) {
     setStatus(`Save failed: ${e}`, 'err');
   }
@@ -163,12 +236,14 @@ async function applyWallpaper() {
   if (busy) return;
   const cfg = configFromUI();
   if (!cfg.last_video) { setStatus('Pick a video first.', 'err'); return; }
+  await ensureResolutionFor(cfg.last_video);
+  const finalCfg = configFromUI();
   busy = true;
   setStatus('Applying wallpaper...', 'info');
   try {
-    const payload = await invoke('apply_wallpaper', { config: cfg });
-    render(payload);
-    const name = baseName(payload.active_video || cfg.last_video) || 'video';
+    const payload = await invoke('apply_wallpaper', { config: finalCfg });
+    render(payload, true);
+    const name = baseName(payload.active_video || finalCfg.last_video) || 'video';
     setStatus(`Playing: ${name}`, 'ok');
   } catch (e) {
     setStatus(`Apply failed: ${e}`, 'err');
@@ -182,7 +257,7 @@ async function stopWallpaper() {
   busy = true;
   try {
     const payload = await invoke('stop_wallpaper');
-    render(payload);
+    render(payload, true);
     setStatus('Wallpaper stopped.', 'info');
   } catch (e) {
     setStatus(`Stop failed: ${e}`, 'err');
@@ -199,34 +274,16 @@ async function pickFolder() {
       const cfg = configFromUI();
       cfg.folder = folder;
       const payload = await invoke('save_config', { config: cfg });
-      render(payload);
+      render(payload, true);
       setStatus('Folder updated.', 'info');
     }
   } catch (e) { setStatus(`Folder pick failed: ${e}`, 'err'); }
 }
 
-async function pickFile() {
-  try {
-    const path = await invoke('pick_file_cmd');
-    if (path) {
-      selectedPath = path;
-      const cfg = configFromUI();
-      cfg.last_video = path;
-      const parts = path.split(/[\\/]/);
-      parts.pop();
-      if (parts.length) cfg.folder = parts.join(/\\/.test(path) ? '\\' : '/');
-      $('folderInput').value = cfg.folder;
-      const payload = await invoke('save_config', { config: cfg });
-      render(payload);
-      await applyWallpaper();
-    }
-  } catch (e) { setStatus(`File pick failed: ${e}`, 'err'); }
-}
-
 async function setAutostart(enabled) {
   try {
     const payload = await invoke('set_autostart_cmd', { enabled, config: configFromUI() });
-    render(payload);
+    render(payload, true);
     setStatus(enabled ? 'Autostart enabled.' : 'Autostart disabled.', 'ok');
   } catch (e) {
     setSwitch('autoSwitch', !enabled);
@@ -234,7 +291,10 @@ async function setAutostart(enabled) {
   }
 }
 
-let pendingUpdate = null;
+async function openExternal(url) {
+  try { await invoke('open_external', { url }); }
+  catch (e) { setStatus(String(e), 'err'); }
+}
 
 async function checkForUpdates() {
   try {
@@ -260,10 +320,22 @@ async function installUpdate() {
 }
 
 function wire() {
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mod = btn.getAttribute('data-module');
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.module').forEach(m => m.classList.toggle('active', m.id === `module-${mod}`));
+    });
+  });
+
   $('btnUpdate').addEventListener('click', installUpdate);
   $('btnBrowseFolder').addEventListener('click', pickFolder);
-  $('btnRefresh').addEventListener('click', async () => { await saveConfigOnly(); await refreshState(); setStatus('Refreshed.', 'info'); });
-  $('btnOpenFile').addEventListener('click', pickFile);
+  $('btnRefresh').addEventListener('click', async () => {
+    await loadSystemInfo();
+    await saveConfigOnly();
+    await refreshState();
+    setStatus('Refreshed.', 'info');
+  });
   $('btnOpenFolder').addEventListener('click', async () => {
     const folder = $('folderInput').value.trim() || state.config.folder;
     if (folder) { try { await invoke('open_folder', { path: folder }); } catch(e) { setStatus(String(e), 'err'); } }
@@ -274,21 +346,51 @@ function wire() {
   $('folderInput').addEventListener('change', saveConfigOnly);
   $('filterInput').addEventListener('input', renderList);
   $('fpsRange').addEventListener('input', () => { updateFpsLabel(); updateRamNote(); });
-  $('widthInput').addEventListener('input', () => { updateResLabel(); updateRamNote(); });
-  $('heightInput').addEventListener('input', () => { updateResLabel(); updateRamNote(); });
+  $('widthInput').addEventListener('input', () => { resAutoPath = ''; updateResLabel(); updateRamNote(); });
+  $('heightInput').addEventListener('input', () => { resAutoPath = ''; updateResLabel(); updateRamNote(); });
+  $('outputSelect').addEventListener('change', () => {
+    $('outputValue').textContent = $('outputSelect').selectedOptions[0]?.textContent || 'Auto';
+    saveConfigOnly();
+  });
+  $('btnNativeRes').addEventListener('click', () => {
+    $('widthInput').value = 0; $('heightInput').value = 0;
+    resAutoPath = '';
+    $('resDetected').textContent = '(native)';
+    updateResLabel(); updateRamNote();
+  });
 
   $('muteSwitch').addEventListener('click', () => { toggleSwitch('muteSwitch'); });
   $('autoSwitch').addEventListener('click', () => { const on = toggleSwitch('autoSwitch'); setAutostart(on); });
 
-  $('presetOriginal').addEventListener('click', () => { $('fpsRange').value = 0; $('widthInput').value = 0; $('heightInput').value = 0; updateFpsLabel(); updateResLabel(); updateRamNote(); });
-  $('presetBalanced').addEventListener('click', () => { $('fpsRange').value = 20; $('widthInput').value = 0; $('heightInput').value = 0; updateFpsLabel(); updateResLabel(); updateRamNote(); });
-  $('presetLow').addEventListener('click', () => { $('fpsRange').value = 15; $('widthInput').value = 1280; $('heightInput').value = 720; updateFpsLabel(); updateResLabel(); updateRamNote(); });
+  $('presetOriginal').addEventListener('click', () => {
+    $('fpsRange').value = 0; $('widthInput').value = 0; $('heightInput').value = 0;
+    resAutoPath = ''; $('resDetected').textContent = '(native)';
+    updateFpsLabel(); updateResLabel(); updateRamNote();
+  });
+  $('presetBalanced').addEventListener('click', () => {
+    $('fpsRange').value = 20; updateFpsLabel();
+    ensureResolutionFor(selectedPath, true);
+  });
+  $('presetLow').addEventListener('click', () => {
+    $('fpsRange').value = 15; $('widthInput').value = 1280; $('heightInput').value = 720;
+    resAutoPath = ''; $('resDetected').textContent = '(downscaled)';
+    updateFpsLabel(); updateResLabel(); updateRamNote();
+  });
+
+  $('btnRepo').addEventListener('click', () => appInfo && openExternal(appInfo.repo));
+  $('btnReleases').addEventListener('click', () => appInfo && openExternal(appInfo.repo + '/releases'));
+  $('btnIssues').addEventListener('click', () => appInfo && openExternal(appInfo.repo + '/issues/new'));
+  $('btnFullLicense').addEventListener('click', () => appInfo && openExternal(appInfo.repo + '/blob/main/LICENSE'));
+  $('btnGpl').addEventListener('click', () => openExternal('https://www.gnu.org/licenses/gpl-3.0.html'));
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
   wire();
   updateFpsLabel(); updateResLabel(); updateRamNote();
-  await refreshState();
+  await loadSystemInfo();
+  const payload = await invoke('get_state');
+  render(payload, true);
+  await ensureResolutionFor(selectedPath);
   setStatus(state.active_video ? `Live: ${baseName(state.active_video)}` : 'Ready.', state.active_video ? 'ok' : 'info');
   setInterval(refreshState, 2500);
   checkForUpdates();

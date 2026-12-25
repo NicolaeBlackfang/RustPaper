@@ -3,6 +3,7 @@ use std::process::Command;
 
 use crate::config::{scan_media, AppStatePayload, Config, SharedState};
 use crate::player;
+use crate::system::{self, AppInfo, OutputInfo, VideoInfo};
 
 fn payload(s: &crate::config::Shared) -> AppStatePayload {
     let (running, pid) = player::player_running();
@@ -76,11 +77,24 @@ pub fn pick_folder_cmd() -> Option<String> {
 }
 
 #[tauri::command]
-pub fn pick_file_cmd() -> Option<String> {
-    rfd::FileDialog::new()
-        .add_filter("Media", &["mp4", "mkv", "webm", "mov", "avi", "gif", "m4v", "mpg", "mpeg", "webp", "png", "jpg", "jpeg", "bmp"])
-        .pick_file()
-        .map(|p| p.to_string_lossy().to_string())
+pub fn list_outputs() -> Vec<OutputInfo> {
+    system::list_outputs()
+}
+
+#[tauri::command]
+pub fn probe_video(path: String, state: tauri::State<SharedState>) -> Option<VideoInfo> {
+    let s = state.lock().unwrap();
+    system::probe_video(&path, s.resource_dir.as_deref())
+}
+
+#[tauri::command]
+pub fn app_info() -> AppInfo {
+    system::app_info()
+}
+
+#[tauri::command]
+pub fn open_external(url: String) -> Result<(), String> {
+    system::open_external(url)
 }
 
 #[tauri::command]

@@ -13,7 +13,7 @@
     "Id": "org.rustpaper.video",
     "License": "GPL-3.0-only",
     "Name": "RustPaper Video Wallpaper",
-    "Version": "0.2.3",
+    "Version": "0.3.0",
     "Website": "https://github.com/NicolaeBlackfang/RustPaper"
   },
   "X-KDE-ParentApp": "org.kde.plasmashell"
