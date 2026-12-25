@@ -178,6 +178,7 @@ Restart `rustpaper-gui` afterwards; your config and autostart service remain int
 - Autostart always launches the single selected video; on Plasma the plugin itself persists across logins and the legacy layer-shell service is disabled so two wallpapers cannot start at once. The GUI highlights the currently active video with an **ACTIVE** badge and shows its name under **Active wallpaper**.
 - On KDE Plasma the native plugin uses its own QtMultimedia playback, so FPS/resolution caps and output selection apply to the `wlr-layer-shell` / Windows player instead.
 - See [docs/LINUX.md](docs/LINUX.md) for the full compositor matrix (KDE Plasma, Hyprland, Sway, Wayfire, River, Labwc, GNOME/X11 status), the `RUSTPAPER_BACKEND` override, and troubleshooting.
+- See [docs/WINDOWS.md](docs/WINDOWS.md) for Windows-specific issues (SmartScreen, antivirus, WebView2, Explorer restarts, multi-monitor DPI, auto-updater, CPU usage).
 - The Windows installer bundles a GPL build of `ffmpeg`; see [LICENSE](LICENSE) and ffmpeg's own license notices.
 
 ## Security
