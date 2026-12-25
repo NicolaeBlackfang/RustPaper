@@ -1,6 +1,8 @@
 use std::fs::File;
 use std::os::fd::AsFd;
 use std::os::unix::io::FromRawFd;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use memmap2::MmapMut;
 use wayland_client::protocol::{wl_buffer, wl_shm};
@@ -13,6 +15,8 @@ pub struct ShmBuffer {
     mmap: MmapMut,
     pub buffer: wl_buffer::WlBuffer,
     size: usize,
+    /// False while the compositor may still be reading this buffer.
+    released: Arc<AtomicBool>,
 }
 
 impl ShmBuffer {
@@ -22,10 +26,20 @@ impl ShmBuffer {
         let file = tempfile_shm(size).expect("shm file");
         let mmap = unsafe { MmapMut::map_mut(&file).expect("mmap") };
         let pool = shm.create_pool(file.as_fd(), size as i32, qh, ());
+        let released = Arc::new(AtomicBool::new(true));
         let buffer = pool.create_buffer(
-            0, width as i32, height as i32, stride, wl_shm::Format::Argb8888, qh, (),
+            0, width as i32, height as i32, stride, wl_shm::Format::Argb8888, qh, released.clone(),
         );
-        Self { _file: file, mmap, buffer, size }
+        Self { _file: file, mmap, buffer, size, released }
+    }
+
+    /// Mark this buffer as in use after attaching/committing it.
+    pub fn mark_in_flight(&self) {
+        self.released.store(false, Ordering::SeqCst);
+    }
+
+    pub fn is_released(&self) -> bool {
+        self.released.load(Ordering::SeqCst)
     }
 
     pub fn data_mut(&mut self) -> &mut [u8] {

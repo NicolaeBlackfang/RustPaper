@@ -1,3 +1,6 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
 use wayland_client::protocol::{
     wl_buffer, wl_compositor, wl_output, wl_region, wl_registry, wl_shm, wl_shm_pool, wl_surface,
 };
@@ -23,6 +26,8 @@ pub struct State {
     pub closed: bool,
     pub conf_width: u32,
     pub conf_height: u32,
+    /// Set when the compositor sends a new layer-surface Configure (resize).
+    pub need_resize: bool,
 }
 
 impl State {
@@ -36,6 +41,7 @@ impl State {
             closed: false,
             conf_width: 0,
             conf_height: 0,
+            need_resize: false,
         }
     }
 }
@@ -75,13 +81,19 @@ impl Dispatch<wl_output::WlOutput, u32> for State {
         state: &mut Self,
         output: &wl_output::WlOutput,
         event: wl_output::Event,
-        _: &u32,
+        idx: &u32,
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
         if let Some(info) = state.outputs.iter_mut().find(|o| o.wl_output.id() == output.id()) {
             match event {
                 wl_output::Event::Name { name } => info.name = Some(name),
+                wl_output::Event::Description { description } => {
+                    // Fallback identifier on compositors that omit wl_output.name.
+                    if info.name.is_none() && !description.is_empty() {
+                        info.name = Some(format!("output-{}", idx + 1));
+                    }
+                }
                 wl_output::Event::Mode { width, height, flags, .. } => {
                     if width > 0 && height > 0 {
                         let is_current = match flags {
@@ -112,8 +124,11 @@ impl Dispatch<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1, ()> for State {
         match event {
             zwlr_layer_surface_v1::Event::Configure { serial, width, height } => {
                 surface.ack_configure(serial);
-                if width > 0 { state.conf_width = width; }
-                if height > 0 { state.conf_height = height; }
+                if width > 0 && height > 0 && (width != state.conf_width || height != state.conf_height) {
+                    state.conf_width = width;
+                    state.conf_height = height;
+                    state.need_resize = true;
+                }
                 state.configured = true;
             }
             zwlr_layer_surface_v1::Event::Closed => {
@@ -124,12 +139,26 @@ impl Dispatch<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1, ()> for State {
     }
 }
 
+impl Dispatch<wl_buffer::WlBuffer, Arc<AtomicBool>> for State {
+    fn event(
+        _: &mut Self,
+        _: &wl_buffer::WlBuffer,
+        event: wl_buffer::Event,
+        released: &Arc<AtomicBool>,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if matches!(event, wl_buffer::Event::Release) {
+            released.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
 delegate_noop!(State: ignore wl_compositor::WlCompositor);
 delegate_noop!(State: ignore wl_region::WlRegion);
 delegate_noop!(State: ignore wl_surface::WlSurface);
 delegate_noop!(State: ignore wl_shm::WlShm);
 delegate_noop!(State: ignore wl_shm_pool::WlShmPool);
-delegate_noop!(State: ignore wl_buffer::WlBuffer);
 delegate_noop!(State: ignore zwlr_layer_shell_v1::ZwlrLayerShellV1);
 
 pub fn pick_output<'a>(outputs: &'a [OutputInfo], want: &Option<String>) -> Option<&'a OutputInfo> {

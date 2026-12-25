@@ -60,13 +60,32 @@ fn js_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-fn is_plasma_session() -> bool {
+pub fn backend_override() -> String {
+    std::env::var("RUSTPAPER_BACKEND")
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase()
+}
+
+fn is_kde_desktop() -> bool {
     std::env::var("XDG_CURRENT_DESKTOP")
         .unwrap_or_default()
         .to_uppercase()
         .contains("KDE")
         || std::env::var("KDE_SESSION_VERSION").is_ok()
         || std::env::var("PLASMA_SESSION").is_ok()
+}
+
+fn is_plasma_session() -> bool {
+    is_kde_desktop() && backend_override() != "layer-shell"
+}
+
+/// When forcing the generic layer-shell backend on KDE, make sure the Plasma
+/// plugin isn't also displaying a video underneath it.
+pub fn restore_plasma_if_kde() {
+    if is_kde_desktop() {
+        plasma_restore_image();
+    }
 }
 
 fn qdbus_bin() -> &'static str {

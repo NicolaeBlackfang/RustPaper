@@ -3001,7 +3001,7 @@ dependencies = [
 
 [[package]]
 name = "rustpaper"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "clap",
  "dirs 5.0.1",
@@ -3015,7 +3015,7 @@ dependencies = [
 
 [[package]]
 name = "rustpaper-gui"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "dirs 5.0.1",
  "rfd 0.15.4",

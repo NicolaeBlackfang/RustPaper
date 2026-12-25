@@ -73,9 +73,21 @@ pub fn start_player(cfg: &Config, resource_dir: Option<&Path>) -> Result<i32, St
 
     // Prefer the native Plasma wallpaper plugin on KDE: the video sits in the real
     // desktop layer so desktop icons and the desktop context menu work normally.
-    if linux::try_start_plasma_plugin(cfg).is_ok() {
-        let _ = write_autostart(cfg, resource_dir);
-        return Ok(0);
+    // RUSTPAPER_BACKEND=layer-shell forces the generic wlr-layer-shell player
+    // (useful on KDE for troubleshooting or testing the wlroots path);
+    // RUSTPAPER_BACKEND=plasma requires the plugin without silent fallback.
+    let backend = linux::backend_override();
+    if backend == "layer-shell" {
+        linux::restore_plasma_if_kde();
+    } else {
+        match linux::try_start_plasma_plugin(cfg) {
+            Ok(()) => {
+                let _ = write_autostart(cfg, resource_dir);
+                return Ok(0);
+            }
+            Err(e) if backend == "plasma" => return Err(format!("Plasma plugin failed: {}", e)),
+            Err(_) => {} // fall back to the layer-shell player
+        }
     }
 
     let bin = player_binary(resource_dir);

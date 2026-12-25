@@ -1,7 +1,7 @@
 mod shm;
 mod state;
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use wayland_client::Connection;
 use wayland_protocols_wlr::layer_shell::v1::client::{
@@ -38,6 +38,12 @@ pub fn run(opts: &Options) {
         eprintln!("No outputs found. Available: {:?}", names);
         std::process::exit(1);
     });
+    if let Some(want) = &opts.output {
+        if out_info.name.as_deref() != Some(want.as_str()) {
+            let names: Vec<_> = state.outputs.iter().filter_map(|o| o.name.clone()).collect();
+            eprintln!("Output '{}' not found; using {:?} (available: {:?})", want, out_info.name, names);
+        }
+    }
     let out_name = out_info.name.clone().unwrap_or_else(|| "(unknown)".into());
     eprintln!("Output: {} ({}x{})", out_name, out_info.width, out_info.height);
 
@@ -87,8 +93,32 @@ pub fn run(opts: &Options) {
     eprintln!("Press Ctrl+C to stop.");
 
     let mut shm_buf = ShmBuffer::new(&shm, &qh, width, height);
+    // Old SHM buffers are kept alive until the compositor sends wl_buffer.release.
+    let mut retired: Vec<ShmBuffer> = Vec::new();
+    state.need_resize = false;
 
     while !signal::should_stop() && !state.closed {
+        if state.need_resize {
+            let new_w = state.conf_width.max(2) & !1;
+            let new_h = state.conf_height.max(2) & !1;
+            if new_w != width || new_h != height {
+                width = new_w;
+                height = new_h;
+                retired.push(shm_buf);
+                retired.retain(|b| {
+                    if b.is_released() {
+                        b.buffer.destroy();
+                        false
+                    } else {
+                        true
+                    }
+                });
+                shm_buf = ShmBuffer::new(&shm, &qh, width, height);
+                eprintln!("Compositor resized surface: {}x{}", width, height);
+            }
+            state.need_resize = false;
+        }
+
         let mut decoder = match Decoder::spawn(
             &opts.video_path, width, height, opts.fps, opts.mute,
             opts.ffmpeg.as_deref(), &[],
@@ -100,11 +130,30 @@ pub fn run(opts: &Options) {
             }
         };
         loop {
-            if signal::should_stop() || state.closed {
+            if signal::should_stop() || state.closed || state.need_resize {
                 break;
             }
             event_queue.dispatch_pending(&mut state).ok();
             let _ = conn.flush();
+            if state.need_resize {
+                break;
+            }
+
+            // Wait briefly for the compositor to finish reading the previous frame
+            // before decoding into the same SHM buffer. Bounded so a compositor that
+            // never sends wl_buffer.release cannot deadlock playback.
+            let wait_until = Instant::now() + Duration::from_millis(50);
+            while !shm_buf.is_released() && Instant::now() < wait_until {
+                event_queue.dispatch_pending(&mut state).ok();
+                let _ = conn.flush();
+                if state.need_resize || state.closed || signal::should_stop() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            if state.need_resize || state.closed || signal::should_stop() {
+                break;
+            }
 
             // Decode directly into the mapped SHM buffer: no intermediate frame Vec.
             match decoder.read_frame(shm_buf.data_mut()) {
@@ -116,6 +165,7 @@ pub fn run(opts: &Options) {
                 }
             }
 
+            shm_buf.mark_in_flight();
             surface.attach(Some(&shm_buf.buffer), 0, 0);
             surface.damage_buffer(0, 0, width as i32, height as i32);
             surface.commit();
@@ -127,6 +177,9 @@ pub fn run(opts: &Options) {
             break;
         }
         std::thread::sleep(Duration::from_millis(150));
+    }
+    for buf in retired.iter().filter(|b| b.is_released()) {
+        buf.buffer.destroy();
     }
 
     eprintln!("rustpaper stopped.");
