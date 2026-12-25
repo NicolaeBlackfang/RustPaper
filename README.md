@@ -19,12 +19,13 @@
 </p>
 
 <p align="center">
-  <a href="#-download">Download</a> •
-  <a href="#-features">Features</a> •
-  <a href="#-requirements">Requirements</a> •
-  <a href="#-build">Build</a> •
-  <a href="#-usage">Usage</a> •
-  <a href="#-project-structure">Project Structure</a>
+  <a href="#download">Download</a> •
+  <a href="#features">Features</a> •
+  <a href="#supported-formats">Formats</a> •
+  <a href="#requirements">Requirements</a> •
+  <a href="#usage">Usage</a> •
+  <a href="#updating">Updating</a> •
+  <a href="#security">Security</a>
 </p>
 
 ---
@@ -54,7 +55,7 @@ It focuses on low RAM usage, simple controls, and native background rendering wi
 | Linux x86_64 | `RustPaper-v0.3.0-linux-x86_64.tar.gz` | Includes player, GUI, `install.sh`, icon, Plasma plugin & docs |
 | Windows 10/11 x86_64 | `RustPaper_0.3.0_x64-setup.exe` | NSIS installer bundling player + GUI + GPL `ffmpeg.exe` + auto-updater |
 
-The Windows installer is built by [`.github/workflows/windows.yml`](.github/workflows/windows.yml) on `windows-latest`. You can download it from a tagged release or from the workflow run artifacts; verify it with `SHA256SUMS.txt`.
+Verify your download against `SHA256SUMS.txt` from the same release.
 
 > **Note:** The Windows installer is unsigned, so Windows SmartScreen may show a warning on first run. Choose **More info → Run anyway**.
 
@@ -77,7 +78,18 @@ The Windows installer is built by [`.github/workflows/windows.yml`](.github/work
   - save settings & toggle autostart
   - wallpaper keeps running when the GUI is minimized or closed
 - **Windows auto-updater:** checks GitHub Releases on startup, verifies `SHA256SUMS.txt`, installs the latest NSIS setup silently, and relaunches the app (resuming the player if it was running)
-- **Linux updates:** manual via `install.sh` or `git pull` + rebuild (see [Updating](#updating))
+- **Linux updates:** manual via `install.sh` (see [Updating](#updating))
+
+## Supported formats
+
+In the GUI, browse any folder and choose from:
+
+| Category | Extensions |
+| --- | --- |
+| Video | `mp4`, `mkv`, `webm`, `mov`, `avi`, `m4v`, `mpg`, `mpeg` |
+| Images / animated | `gif`, `webp`, `png`, `jpg`, `jpeg`, `bmp` |
+
+The player itself is not limited to that list: any video container/codec supported by `ffmpeg` (or `gst-launch-1.0` on Linux) can be passed directly with `--file`, including `flv`, `wmv`, `ts`, `ogv`, and more. On KDE Plasma, playback is handled by QtMultimedia with its FFmpeg backend, so coverage depends on your installed Qt6 multimedia plugins. Only video is played — audio is not output.
 
 ## Requirements
 
@@ -101,40 +113,11 @@ sudo pacman -S ffmpeg webkit2gtk-4.1 gtk3 qt6-multimedia qt6-multimedia-ffmpeg
 - WebView2 runtime (installed by the NSIS installer if missing; already present on Windows 11 and most Windows 10 systems)
 - `ffmpeg.exe` — bundled in the official installer, or provide your own via `--ffmpeg`
 
-## Build
-
-```bash
-git clone https://github.com/NicolaeBlackfang/RustPaper.git
-cd RustPaper
-
-# Build player
-cargo build --release -p rustpaper
-
-# Build GUI (Tauri)
-cargo build --release --manifest-path gui/src-tauri/Cargo.toml
-```
-
-Built binaries:
-
-- `target/release/rustpaper` (or `rustpaper.exe` on Windows)
-- `target/release/rustpaper-gui` (or `rustpaper-gui.exe` on Windows)
-
-To produce the Windows NSIS installer locally on Windows:
-
-```powershell
-# Place ffmpeg.exe and rustpaper.exe in gui/src-tauri/resources/, then:
-cd gui/src-tauri
-npx @tauri-apps/cli@2 build
-```
-
 ## Usage
 
 ### GUI (recommended)
 
-```bash
-./target/release/rustpaper-gui      # Linux
-.\target\release\rustpaper-gui.exe  # Windows
-```
+Launch **RustPaper** from your application menu (installed by `install.sh` on Linux or the NSIS installer on Windows), or run `rustpaper-gui` from a terminal.
 
 What you can do in the GUI:
 - switch sidebar modules: **Wallpaper** (settings), **About** (builder, version, platform/backend, links), **License** (GPL-3.0-only summary and full text link)
@@ -147,11 +130,11 @@ What you can do in the GUI:
 ### CLI (player)
 
 ```bash
-./target/release/rustpaper --file /path/to/video.mp4
-./target/release/rustpaper --file /path/to/video.mp4 --fps 0    # original speed
-./target/release/rustpaper --file /path/to/video.mp4 --fps 20   # cap FPS
-./target/release/rustpaper --file /path/to/video.mp4 --width 1280 --height 720
-./target/release/rustpaper --file /path/to/video.mp4 --output HDMI-A-1          # Linux
+rustpaper --file /path/to/video.mp4
+rustpaper --file /path/to/video.mp4 --fps 0    # original speed
+rustpaper --file /path/to/video.mp4 --fps 20   # cap FPS
+rustpaper --file /path/to/video.mp4 --width 1280 --height 720
+rustpaper --file /path/to/video.mp4 --output HDMI-A-1          # Linux
 rustpaper.exe --file "C:\Videos\loop.mp4" --output "\\.\DISPLAY1" --ffmpeg "C:\ffmpeg\bin\ffmpeg.exe"  # Windows
 rustpaper.exe --file "C:\Videos\loop.mp4" --output all  # span all monitors
 ```
@@ -166,18 +149,13 @@ Open RustPaper — if a newer release is available, an **Update available: vX.Y.
 
 ### Linux (manual)
 
-No automatic updater — replace the installed binaries from a release or rebuild from git:
+No automatic updater — extract the latest Linux release archive and run its installer:
 
 ```bash
-# From a release tarball:
 tar -xzf RustPaper-vX.Y.Z-linux-x86_64.tar.gz
 cd RustPaper-vX.Y.Z-linux-x86_64
+sha256sum -c SHA256SUMS.txt   # optional, if you downloaded the checksums file
 ./install.sh
-
-# Or from a git checkout:
-cd RustPaper && git pull
-cargo build --release -p rustpaper -p rustpaper-gui
-install -m 755 target/release/rustpaper target/release/rustpaper-gui ~/.local/bin/
 ```
 
 Restart `rustpaper-gui` afterwards; your config and autostart service remain intact.
@@ -189,43 +167,6 @@ Restart `rustpaper-gui` afterwards; your config and autostart service remain int
 | Config | `~/.config/rustpaper/config.toml` | `%APPDATA%\rustpaper\config.toml` |
 | Runtime (PID/log) | `${XDG_RUNTIME_DIR:-/run/user/$UID}/rustpaper/` | `%LOCALAPPDATA%\rustpaper\` |
 | Autostart | `~/.config/systemd/user/rustpaper.service` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (`RustPaper`) |
-
-## Project Structure
-
-```text
-.
-├── src/                          # rustpaper player
-│   ├── main.rs                   # thin entrypoint
-│   ├── cli.rs                    # CLI args & resolved options
-│   ├── config.rs                 # config.toml loader
-│   ├── decoder.rs                # ffmpeg / gstreamer BGRA frame stream
-│   ├── signal.rs                 # stop signal handling
-│   └── platform/
-│       ├── wayland/              # Linux: layer-shell, WlOutput, SHM buffers
-│       └── windows/              # Windows: WorkerW host, monitors, GDI DIB
-├── gui/
-│   ├── src-tauri/
-│   │   ├── src/
-│   │   │   ├── main.rs           # Tauri app setup
-│   │   │   ├── config.rs         # Config, media scan, shared state
-│   │   │   ├── commands.rs       # Tauri invoke commands
-│   │   │   └── player/
-│   │   │       ├── mod.rs        # common player lifecycle
-│   │   │       ├── linux.rs      # systemd / signals
-│   │   │       └── windows.rs    # registry Run / process control
-│   │   ├── tauri.conf.json       # base config
-│   │   ├── tauri.windows.conf.json  # NSIS bundle config
-│   │   ├── icons/                # app icons (.png, .ico)
-│   │   └── resources/            # staged player + ffmpeg for Windows installer
-│   ├── ui/                       # Frontend UI (HTML/CSS/JS)
-│   └── assets/                   # Source logo/icon assets
-├── .github/workflows/windows.yml # Windows installer CI
-├── Cargo.toml                    # Workspace + player package
-├── LICENSE                       # GPL-3.0-only
-├── CONTRIBUTING.md
-├── CODE_OF_CONDUCT.md
-└── README.md
-```
 
 ## Notes
 
@@ -239,12 +180,17 @@ Restart `rustpaper-gui` afterwards; your config and autostart service remain int
 - See [docs/LINUX.md](docs/LINUX.md) for the full compositor matrix (KDE Plasma, Hyprland, Sway, Wayfire, River, Labwc, GNOME/X11 status), the `RUSTPAPER_BACKEND` override, and troubleshooting.
 - The Windows installer bundles a GPL build of `ffmpeg`; see [LICENSE](LICENSE) and ffmpeg's own license notices.
 
+## Security
+
+RustPaper runs with normal user privileges, collects no telemetry, and verifies checksums on Windows updates. Like any media app, it depends on third-party decoders and webview runtimes, so it cannot be guaranteed "fully secure". See [SECURITY.md](SECURITY.md) for supported versions, security design, known limitations, and how to report a vulnerability privately.
+
 ## Contributing
 
 Contributions are welcome. Please read:
 
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- [SECURITY.md](SECURITY.md)
 
 ## License
 
