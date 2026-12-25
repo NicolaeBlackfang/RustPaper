@@ -33,7 +33,7 @@
 
 **RustPaper** is a lightweight live wallpaper engine with a small Rust player and a minimal Tauri GUI controller.
 
-- **Linux Wayland**: renders on the background layer via `zwlr_layer_shell_v1` (KDE Plasma Wayland and other wlroots compositors).
+- **Linux Wayland**: on KDE Plasma, uses a native Plasma wallpaper plugin (`org.rustpaper.video`) so the video behaves like a real desktop wallpaper (icons above, normal desktop menus); on other Wayland compositors, renders on the background layer via `zwlr_layer_shell_v1`.
 - **Windows 10/11**: renders into a desktop-window host (`Progman`/`WorkerW`) behind the desktop icons using Win32 GDI, with per-monitor DPI awareness.
 
 It focuses on low RAM usage, simple controls, and native background rendering without replacing your static wallpaper.
@@ -61,7 +61,7 @@ The Windows installer is built by [`.github/workflows/windows.yml`](.github/work
 ## Features
 
 - Native wallpaper rendering: Wayland layer-shell on Linux, desktop host window on Windows 10/11
-- Low RAM design (~90 MB RSS at 1080p for player + decoder; single-threaded ffmpeg, zero-copy frame decode)
+- Low RAM design (~105 MB RSS / ~90 MB PSS at 1080p for player + decoder; single-threaded ffmpeg, zero-copy frame decode, mmap-backed frame buffers)
 - Original video speed by default (`fps = 0` / `--fps 0`)
 - Optional FPS cap (for lower CPU/GPU/power use)
 - Resolution override (or native screen resolution)
@@ -83,14 +83,15 @@ The Windows installer is built by [`.github/workflows/windows.yml`](.github/work
 ### Linux
 
 - Linux with a Wayland session
-- Compositor support for `wlr-layer-shell` (KDE Plasma Wayland works)
 - `ffmpeg` and `ffprobe` (or `gst-launch-1.0` as a fallback)
+- On KDE Plasma: `kpackagetool6`, `qdbus6`, and QtMultimedia with its FFmpeg backend (`qt6-multimedia` + `qt6-multimedia-ffmpeg` on Arch) for the native video wallpaper plugin
+- On other Wayland compositors: compositor support for `wlr-layer-shell`
 - Tauri GUI runtime dependencies (WebKitGTK 4.1 / GTK stack)
 
-Arch Linux (typical):
+Arch Linux (typical, KDE Plasma):
 
 ```bash
-sudo pacman -S ffmpeg webkit2gtk-4.1 gtk3
+sudo pacman -S ffmpeg webkit2gtk-4.1 gtk3 qt6-multimedia qt6-multimedia-ffmpeg
 ```
 
 ### Windows 10/11
@@ -230,7 +231,8 @@ Restart `rustpaper-gui` afterwards; your config and autostart service remain int
 - Stopping the wallpaper destroys the desktop overlay window; your original static wallpaper is untouched.
 - No pause-on-fullscreen/battery behavior yet (kept intentionally minimal).
 - On some Wayland/WebKitGTK setups, the GUI may use an XWayland fallback for stability.
-- On KDE Plasma Wayland, KWin stacks `wlr-layer-shell` `Background` surfaces in the same desktop layer as Plasma's desktop. Our surface passes all pointer input through (so icons/buttons remain clickable), but a fullscreen wallpaper can still paint visually over desktop icons; sitting behind them requires a Plasma wallpaper plugin (planned).
+- On KDE Plasma Wayland, RustPaper installs and uses a **Plasma wallpaper plugin** (`org.rustpaper.video`) so the video sits in the real desktop layer: desktop icons stay above it and right/left-click desktop menus work normally (requires `qt6-multimedia` + `qt6-multimedia-ffmpeg`). On other Wayland compositors it falls back to a `wlr-layer-shell` background surface (click-through).
+- Autostart always launches the single selected video; on Plasma the plugin itself persists across logins and the legacy layer-shell service is disabled so two wallpapers cannot start at once. The GUI highlights the currently active video with an **ACTIVE** badge and shows its name under **Active wallpaper**.
 - The Windows installer bundles a GPL build of `ffmpeg`; see [LICENSE](LICENSE) and ffmpeg's own license notices.
 
 ## Contributing

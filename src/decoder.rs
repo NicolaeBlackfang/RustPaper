@@ -26,10 +26,12 @@ impl Decoder {
         cmd.arg("-hide_banner")
             .arg("-loglevel").arg("error")
             .arg("-nostdin")
-            .arg("-fflags").arg("nobuffer")
             // Single-threaded decoding + filtering avoids ffmpeg's large per-thread
             // reference-frame pools; at 1080p this cuts decoder RSS roughly in half
             // with no change in output quality.
+            // Note: do NOT pass -fflags nobuffer with -re; on H.264 files with
+            // B-frames it stalls the first frames for several seconds and shifts
+            // the decoded output.
             .arg("-filter_threads").arg("1")
             .arg("-threads").arg("1")
             .arg("-stream_loop").arg("-1")
@@ -42,6 +44,14 @@ impl Decoder {
             .arg("-f").arg("rawvideo")
             .arg("-pix_fmt").arg("bgra")
             .arg("pipe:1");
+        // glibc grows its mmap threshold when large frame buffers are freed, so
+        // subsequent 8 MB BGRA frames get allocated from the heap and never
+        // returned to the OS. Keep large allocations on mmap and limit arenas.
+        #[cfg(target_os = "linux")]
+        {
+            cmd.env("MALLOC_ARENA_MAX", "1");
+            cmd.env("GLIBC_TUNABLES", "glibc.malloc.mmap_threshold=131072");
+        }
         no_window(&mut cmd);
         cmd.stdout(Stdio::piped())
             .stderr(Stdio::null())

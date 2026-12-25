@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="Video" type="String">
+      <label>Video file path</label>
+      <default></default>
+    </entry>
+    <entry name="FillMode" type="int">
+      <label>Sizing mode</label>
+      <default>2</default>
+    </entry>
+    <entry name="Mute" type="Bool">
+      <label>Mute audio</label>
+      <default>true</default>
+    </entry>
+    <entry name="PlaybackRate" type="Double">
+      <label>Playback speed</label>
+      <default>1.0</default>
+    </entry>
+  </group>
+</kcfg>

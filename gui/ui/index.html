@@ -115,13 +115,17 @@
             <button class="btn small" id="presetBalanced">Balanced (20 fps)</button>
             <button class="btn small" id="presetLow">Low RAM (720p/15)</button>
           </div>
-          <p class="help" id="ramNote">~90 MB RAM @ 1920x1080 (player + decoder, measured).</p>
+          <p class="help" id="ramNote">~105 MB RAM @ 1920x1080 (player + decoder, measured).</p>
         </div>
 
         <div class="card actions-card">
           <div class="card-head">
             <h2>Control</h2>
             <span class="muted">Wallpaper keeps running when window is minimized/closed</span>
+          </div>
+          <div class="active-row">
+            <span class="muted">Active wallpaper</span>
+            <span class="active-name truncate" id="activeName">None</span>
           </div>
           <div class="row">
             <button class="btn primary" id="btnApply">Apply wallpaper</button>

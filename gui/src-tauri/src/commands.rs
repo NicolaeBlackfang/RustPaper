@@ -6,12 +6,18 @@ use crate::player;
 
 fn payload(s: &crate::config::Shared) -> AppStatePayload {
     let (running, pid) = player::player_running();
+    let active_video = if running {
+        player::active_video().unwrap_or_else(|| s.cfg.last_video.clone())
+    } else {
+        String::new()
+    };
     AppStatePayload {
         videos: scan_media(Path::new(&s.cfg.folder)),
         autostart: player::is_autostart_enabled(),
         config: s.cfg.clone(),
         running,
         player_pid: pid,
+        active_video,
     }
 }
 

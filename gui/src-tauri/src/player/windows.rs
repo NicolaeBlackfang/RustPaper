@@ -137,6 +137,27 @@ pub fn is_autostart_enabled() -> bool {
         .unwrap_or(false)
 }
 
+/// Video configured in the single autostart Run entry (if any).
+pub fn active_video() -> Option<String> {
+    let out = reg(&["query", RUN_KEY, "/v", RUN_VALUE]).ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let s = String::from_utf8_lossy(&out.stdout);
+    for line in s.lines() {
+        if let Some(pos) = line.find("--file") {
+            let after = line[pos + "--file".len()..].trim_start();
+            let v = if let Some(rest) = after.strip_prefix('"') {
+                rest.split('"').next()?
+            } else {
+                after.split_whitespace().next()?
+            };
+            return Some(v.to_string());
+        }
+    }
+    None
+}
+
 fn autostart_command(cfg: &Config, resource_dir: Option<&Path>) -> String {
     let bin = player_binary(resource_dir);
     let mut line = format!(

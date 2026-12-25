@@ -14,7 +14,7 @@ mod windows;
 #[cfg(target_os = "windows")]
 use windows as imp;
 
-pub use imp::{is_autostart_enabled, player_running, set_autostart, stop_player};
+pub use imp::{active_video, is_autostart_enabled, player_running, set_autostart, stop_player};
 #[cfg(target_os = "windows")]
 pub use imp::bundled_ffmpeg;
 
@@ -59,6 +59,70 @@ fn configure_command(cmd: &mut Command) {
 fn write_autostart(cfg: &Config, resource_dir: Option<&Path>) -> Result<(), String> {
     imp::write_autostart(cfg, resource_dir)
 }
+
+#[cfg(not(target_os = "windows"))]
+pub fn start_player(cfg: &Config, resource_dir: Option<&Path>) -> Result<i32, String> {
+    if cfg.last_video.is_empty() {
+        return Err("Pick a video first.".into());
+    }
+    let video = PathBuf::from(&cfg.last_video);
+    if !video.is_file() {
+        return Err("Selected video file does not exist.".into());
+    }
+    stop_player();
+
+    // Prefer the native Plasma wallpaper plugin on KDE: the video sits in the real
+    // desktop layer so desktop icons and the desktop context menu work normally.
+    if linux::try_start_plasma_plugin(cfg).is_ok() {
+        let _ = write_autostart(cfg, resource_dir);
+        return Ok(0);
+    }
+
+    let bin = player_binary(resource_dir);
+    if !bin.is_file() {
+        return Err(format!("Player binary not found: {}", bin.display()));
+    }
+    fs::create_dir_all(runtime_dir()).map_err(|e| e.to_string())?;
+    let log = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_file())
+        .map_err(|e| format!("log open: {}", e))?;
+    let log_err = log.try_clone().map_err(|e| format!("log clone: {}", e))?;
+
+    let mut cmd = Command::new(&bin);
+    cmd.arg("--file")
+        .arg(&video)
+        .arg("--fps")
+        .arg(cfg.fps.to_string());
+    if cfg.width > 0 {
+        cmd.arg("--width").arg(cfg.width.to_string());
+    }
+    if cfg.height > 0 {
+        cmd.arg("--height").arg(cfg.height.to_string());
+    }
+    if cfg.mute {
+        cmd.arg("--mute");
+    } else {
+        cmd.arg("--audio");
+    }
+    if !cfg.output.trim().is_empty() {
+        cmd.arg("--output").arg(cfg.output.trim());
+    }
+    extra_args(resource_dir, &mut cmd);
+    configure_command(&mut cmd);
+    cmd.stdout(Stdio::from(log))
+        .stderr(Stdio::from(log_err))
+        .stdin(Stdio::null());
+
+    let child = cmd.spawn().map_err(|e| format!("Failed to start: {}", e))?;
+    let pid = child.id() as i32;
+    let _ = fs::write(pid_file(), pid.to_string());
+    let _ = write_autostart(cfg, resource_dir);
+    Ok(pid)
+}
+
+#[cfg(target_os = "windows")]
 
 pub fn start_player(cfg: &Config, resource_dir: Option<&Path>) -> Result<i32, String> {
     if cfg.last_video.is_empty() {

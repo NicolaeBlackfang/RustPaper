@@ -6,6 +6,9 @@ use crate::config::Config;
 
 use super::{pid_file, read_pid, runtime_dir};
 
+const PLASMA_PLUGIN: &str = "org.rustpaper.video";
+const PLASMA_IMAGE_PLUGIN: &str = "org.kde.image";
+
 pub fn player_binary(_resource_dir: Option<&Path>) -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
@@ -53,6 +56,206 @@ fn pgrep_player() -> Option<i32> {
     None
 }
 
+fn js_escape(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn is_plasma_session() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP")
+        .unwrap_or_default()
+        .to_uppercase()
+        .contains("KDE")
+        || std::env::var("KDE_SESSION_VERSION").is_ok()
+        || std::env::var("PLASMA_SESSION").is_ok()
+}
+
+fn qdbus_bin() -> &'static str {
+    for c in ["qdbus6", "qdbus-qt6", "qdbus"] {
+        if let Ok(out) = Command::new("which").arg(c).output() {
+            if out.status.success() {
+                return c;
+            }
+        }
+    }
+    "qdbus6"
+}
+
+fn plasma_apply_video(video: &str, mute: bool) -> Result<(), String> {
+    let script = format!(
+        r#"var ds = desktops();
+for (var i = 0; i < ds.length; i++) {{
+    var d = ds[i];
+    d.wallpaperPlugin = "{plugin}";
+    d.currentConfigGroup = Array("Wallpaper", "{plugin}", "General");
+    d.writeConfig("Video", "{video}");
+    d.writeConfig("Mute", {mute});
+    d.writeConfig("FillMode", 2);
+}}"#,
+        plugin = PLASMA_PLUGIN,
+        video = js_escape(video),
+        mute = if mute { "true" } else { "false" }
+    );
+    let st = Command::new(qdbus_bin())
+        .args([
+            "org.kde.plasmashell",
+            "/PlasmaShell",
+            "org.kde.PlasmaShell.evaluateScript",
+            &script,
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .status()
+        .map_err(|e| e.to_string())?;
+    if st.success() {
+        Ok(())
+    } else {
+        Err("qdbus/plasmashell not available".into())
+    }
+}
+
+fn plasma_restore_image() {
+    let script = format!(
+        r#"var ds = desktops();
+for (var i = 0; i < ds.length; i++) {{
+    var d = ds[i];
+    d.wallpaperPlugin = "{plugin}";
+    d.currentConfigGroup = Array("Wallpaper", "{plugin}", "General");
+}}"#,
+        plugin = PLASMA_IMAGE_PLUGIN
+    );
+    let _ = Command::new(qdbus_bin())
+        .args([
+            "org.kde.plasmashell",
+            "/PlasmaShell",
+            "org.kde.PlasmaShell.evaluateScript",
+            &script,
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
+fn plasma_video_running() -> bool {
+    let script = format!(
+        r#"var ds = desktops();
+var out = "no";
+for (var i = 0; i < ds.length; i++) {{
+    if (ds[i].wallpaperPlugin === "{plugin}") {{ out = "yes"; break; }}
+}}
+print(out);"#,
+        plugin = PLASMA_PLUGIN
+    );
+    Command::new(qdbus_bin())
+        .args([
+            "org.kde.plasmashell",
+            "/PlasmaShell",
+            "org.kde.PlasmaShell.evaluateScript",
+            &script,
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "yes")
+        .unwrap_or(false)
+}
+
+/// Turn a `file://` URI (as written by KDE's file dialog) into a local path.
+fn decode_file_url(s: &str) -> String {
+    let s = s.trim();
+    let s = s.strip_prefix("file://").unwrap_or(s);
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                if let Ok(b) = u8::from_str_radix(hex, 16) {
+                    out.push(b);
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn plasma_active_video() -> Option<String> {
+    let script = format!(
+        r#"var ds = desktops();
+for (var i = 0; i < ds.length; i++) {{
+    var d = ds[i];
+    if (d.wallpaperPlugin === "{plugin}") {{
+        d.currentConfigGroup = Array("Wallpaper", "{plugin}", "General");
+        print(d.readConfig("Video"));
+        break;
+    }}
+}}"#,
+        plugin = PLASMA_PLUGIN
+    );
+    let out = Command::new(qdbus_bin())
+        .args([
+            "org.kde.plasmashell",
+            "/PlasmaShell",
+            "org.kde.PlasmaShell.evaluateScript",
+            &script,
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let s = String::from_utf8_lossy(&out.stdout);
+    let s = s.trim();
+    if s.is_empty() {
+        None
+    } else {
+        Some(decode_file_url(s))
+    }
+}
+
+fn cmdline_video(pid: i32) -> Option<String> {
+    let data = fs::read(format!("/proc/{}/cmdline", pid)).ok()?;
+    let args: Vec<String> = data
+        .split(|&b| b == 0)
+        .filter(|a| !a.is_empty())
+        .map(|a| String::from_utf8_lossy(a).into_owned())
+        .collect();
+    args.windows(2)
+        .find(|w| w[0] == "--file")
+        .map(|w| w[1].clone())
+}
+
+fn service_video() -> Option<String> {
+    let p = dirs::config_dir()?.join("systemd/user/rustpaper.service");
+    let s = fs::read_to_string(p).ok()?;
+    let line = s.lines().find(|l| l.starts_with("ExecStart="))?;
+    let after = line.split_once("--file")?.1.trim_start();
+    if let Some(rest) = after.strip_prefix('"') {
+        rest.split('"').next().map(|v| v.to_string())
+    } else {
+        after.split_whitespace().next().map(|v| v.to_string())
+    }
+}
+
+/// The single video that is actually active right now.
+pub fn active_video() -> Option<String> {
+    if let Some(pid) = read_pid().or_else(pgrep_player) {
+        if pid_alive(pid) {
+            if let Some(v) = cmdline_video(pid) {
+                return Some(v);
+            }
+        }
+    }
+    if is_plasma_session() {
+        if let Some(v) = plasma_active_video() {
+            return Some(v);
+        }
+    }
+    service_video()
+}
+
 pub fn player_running() -> (bool, Option<i32>) {
     let service_active = Command::new("systemctl")
         .args(["--user", "is-active", "--quiet", "rustpaper.service"])
@@ -72,10 +275,13 @@ pub fn player_running() -> (bool, Option<i32>) {
     if service_active {
         return (true, pgrep_player());
     }
+    if is_plasma_session() && plasma_video_running() {
+        return (true, None);
+    }
     (false, None)
 }
 
-pub fn stop_player() {
+fn stop_layer_shell() {
     let _ = Command::new("systemctl")
         .args(["--user", "stop", "rustpaper.service"])
         .stdout(Stdio::null())
@@ -92,7 +298,43 @@ pub fn stop_player() {
     let _ = Command::new("pkill").args(["-f", "rustpaper --file"]).status();
 }
 
+pub fn stop_player() {
+    stop_layer_shell();
+    if is_plasma_session() {
+        // The legacy service would otherwise start a second layer-shell player
+        // on the next login, on top of (or alongside) the Plasma wallpaper.
+        let _ = Command::new("systemctl")
+            .args(["--user", "disable", "rustpaper.service"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        plasma_restore_image();
+    }
+}
+
+/// Apply video via the RustPaper Plasma wallpaper plugin (KDE Plasma Wayland/X11).
+/// This renders inside the real desktop layer, so desktop icons and the desktop
+/// right/left-click context menu behave normally.
+pub fn try_start_plasma_plugin(cfg: &Config) -> Result<(), String> {
+    if !is_plasma_session() {
+        return Err("Not a Plasma session".into());
+    }
+    // Stop any old layer-shell player first so two wallpapers don't fight.
+    stop_layer_shell();
+    // The plugin is persistent in Plasma config; disable the old systemd
+    // autostart service to avoid launching a second layer-shell player on login.
+    let _ = Command::new("systemctl")
+        .args(["--user", "disable", "rustpaper.service"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    plasma_apply_video(&cfg.last_video, cfg.mute)
+}
+
 pub fn is_autostart_enabled() -> bool {
+    if is_plasma_session() && plasma_video_running() {
+        return true;
+    }
     Command::new("systemctl")
         .args(["--user", "is-enabled", "rustpaper.service"])
         .stdout(Stdio::piped())
@@ -152,6 +394,23 @@ pub fn set_autostart(enabled: bool, cfg: &Config, _resource_dir: Option<&Path>) 
         if cfg.last_video.is_empty() {
             return Err("Pick a video before enabling autostart.".into());
         }
+        if is_plasma_session() {
+            // Plasma persists the wallpaper itself. Always disable the legacy
+            // service and kill any layer-shell player so only ONE video starts
+            // on login (and it is the selected one).
+            stop_layer_shell();
+            let _ = Command::new("systemctl")
+                .args(["--user", "disable", "rustpaper.service"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+            return plasma_apply_video(&cfg.last_video, cfg.mute);
+        }
+        // Non-Plasma Wayland: exactly one systemd service with the selected video.
+        let was_running = player_running().0;
+        if was_running {
+            stop_layer_shell();
+        }
         write_service(cfg)?;
         let st = Command::new("systemctl")
             .args(["--user", "enable", "rustpaper.service"])
@@ -160,10 +419,20 @@ pub fn set_autostart(enabled: bool, cfg: &Config, _resource_dir: Option<&Path>) 
         if !st.success() {
             return Err("systemctl enable failed".into());
         }
+        if was_running {
+            let _ = Command::new("systemctl")
+                .args(["--user", "start", "rustpaper.service"])
+                .status();
+        }
     } else {
         let _ = Command::new("systemctl")
             .args(["--user", "disable", "rustpaper.service"])
             .status();
+        // If running via Plasma plugin, disabling autostart means restore static wallpaper.
+        if is_plasma_session() {
+            stop_layer_shell();
+            plasma_restore_image();
+        }
     }
     Ok(())
 }

@@ -4,7 +4,7 @@ resolver = "2"
 
 [package]
 name = "rustpaper"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 description = "Low-RAM live video wallpaper for Wayland (Linux) and Windows 10/11"
 license = "GPL-3.0-only"

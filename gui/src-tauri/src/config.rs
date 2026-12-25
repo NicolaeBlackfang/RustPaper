@@ -81,6 +81,8 @@ pub struct AppStatePayload {
     pub running: bool,
     pub autostart: bool,
     pub player_pid: Option<i32>,
+    /// Path of the video actually playing right now (empty when stopped).
+    pub active_video: String,
 }
 
 pub struct Shared {

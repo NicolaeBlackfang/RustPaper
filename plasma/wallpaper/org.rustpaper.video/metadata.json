@@ -1,0 +1,20 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Email": "sajidasim@proton.me",
+        "Name": "Sajid Asim"
+      }
+    ],
+    "Category": "",
+    "Description": "Play a video file as your desktop wallpaper (RustPaper)",
+    "Icon": "preferences-desktop-wallpaper",
+    "Id": "org.rustpaper.video",
+    "License": "GPL-3.0-only",
+    "Name": "RustPaper Video Wallpaper",
+    "Version": "0.2.2",
+    "Website": "https://github.com/NicolaeBlackfang/RustPaper"
+  },
+  "X-KDE-ParentApp": "org.kde.plasmashell"
+}

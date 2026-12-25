@@ -6,6 +6,7 @@ let state = {
   running: false,
   autostart: false,
   player_pid: null,
+  active_video: '',
 };
 let selectedPath = '';
 let busy = false;
@@ -19,6 +20,13 @@ function setStatus(msg, kind = 'info') {
 function fmtMb(n) { return `${(Math.round(n * 10) / 10).toFixed(1)} MB`; }
 function baseName(p) { return (p || '').split(/[\\/]/).pop() || ''; }
 function esc(s) { return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function updateFooter() {
+  const active = state.active_video || '';
+  $('footerRight').textContent = active
+    ? 'Active: ' + baseName(active)
+    : (selectedPath ? baseName(selectedPath) : 'No media selected');
+  $('footerRight').title = active || selectedPath || '';
+}
 
 function configFromUI() {
   return {
@@ -52,21 +60,26 @@ function updateRamNote() {
   let w = parseInt($('widthInput').value || '0', 10) || 0;
   let h = parseInt($('heightInput').value || '0', 10) || 0;
   if (!(w > 0 && h > 0)) { w = 1920; h = 1080; }
-  const mb = Math.round(10 + (w * h) / (1920 * 1080) * 80);
+  const mb = Math.round(10 + (w * h) / (1920 * 1080) * 95);
   $('ramNote').textContent = `~${mb} MB RAM @ ${w}x${h} (player + decoder, measured).`;
 }
 
 function render(payload) {
   state = payload;
   // Keep the user's current list selection across periodic state refreshes;
-  // fall back to the saved video only when the selection is empty or gone.
+  // fall back to the active/saved video only when the selection is empty or gone.
   const paths = (payload.videos || []).map(v => v.path);
   if (!selectedPath || (paths.length && !paths.includes(selectedPath))) {
-    selectedPath = payload.config?.last_video || '';
+    selectedPath = payload.active_video || payload.config?.last_video || '';
   }
 
   $('runDot').classList.toggle('on', !!payload.running);
   $('runText').textContent = payload.running ? 'Running' : 'Stopped';
+  const active = payload.active_video || '';
+  const activeEl = $('activeName');
+  activeEl.textContent = active ? baseName(active) : 'None';
+  activeEl.title = active || '';
+  activeEl.classList.toggle('live', !!active);
 
   const ae = document.activeElement;
   const editing = ae && (ae.tagName === 'INPUT');
@@ -84,13 +97,14 @@ function render(payload) {
   updateRamNote();
 
   renderList();
-  $('footerRight').textContent = selectedPath ? baseName(selectedPath) : 'No media selected';
+  updateFooter();
 }
 
 function renderList() {
   const list = $('mediaList');
   const filter = ($('filterInput').value || '').toLowerCase().trim();
   const videos = (state.videos || []).filter(v => !filter || v.name.toLowerCase().includes(filter));
+  const active = state.active_video || '';
   $('count').textContent = String((state.videos || []).length);
 
   if (!videos.length) {
@@ -100,12 +114,13 @@ function renderList() {
 
   list.innerHTML = videos.map(v => {
     const sel = v.path === selectedPath;
+    const isActive = !!active && v.path === active;
     return `
-      <div class="media-item ${sel ? 'selected' : ''}" data-path="${esc(v.path)}">
-        <div class="media-icon">${sel ? '▶' : (v.is_video ? '▢' : '▣')}</div>
+      <div class="media-item ${sel ? 'selected' : ''} ${isActive ? 'active' : ''}" data-path="${esc(v.path)}">
+        <div class="media-icon">${isActive ? '▶' : (sel ? '✓' : (v.is_video ? '▢' : '▣'))}</div>
         <div style="min-width:0">
           <div class="media-name" title="${esc(v.name)}">${esc(v.name)}</div>
-          <div class="media-meta">${esc(v.ext || 'MEDIA')}</div>
+          <div class="media-meta">${esc(v.ext || 'MEDIA')}${isActive ? ' <span class="active-tag">ACTIVE</span>' : ''}</div>
         </div>
         <div class="media-size">${fmtMb(v.size_mb)}</div>
       </div>`;
@@ -115,7 +130,7 @@ function renderList() {
     el.addEventListener('click', () => {
       selectedPath = el.getAttribute('data-path') || '';
       renderList();
-      $('footerRight').textContent = selectedPath ? baseName(selectedPath) : 'No media selected';
+      updateFooter();
     });
     el.addEventListener('dblclick', () => {
       selectedPath = el.getAttribute('data-path') || '';
@@ -153,7 +168,7 @@ async function applyWallpaper() {
   try {
     const payload = await invoke('apply_wallpaper', { config: cfg });
     render(payload);
-    const name = baseName(cfg.last_video) || 'video';
+    const name = baseName(payload.active_video || cfg.last_video) || 'video';
     setStatus(`Playing: ${name}`, 'ok');
   } catch (e) {
     setStatus(`Apply failed: ${e}`, 'err');
@@ -274,7 +289,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   wire();
   updateFpsLabel(); updateResLabel(); updateRamNote();
   await refreshState();
-  setStatus('Ready.', 'info');
+  setStatus(state.active_video ? `Live: ${baseName(state.active_video)}` : 'Ready.', state.active_video ? 'ok' : 'info');
   setInterval(refreshState, 2500);
   checkForUpdates();
 });
