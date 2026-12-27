@@ -40,3 +40,14 @@ flatpak run com.sajidasim.rustpaper
 Caveats:
 - Flatpak sandboxing conflicts with RustPaper's Linux integration features (systemd user service, `kpackagetool6`, `qdbus`/`kwriteconfig6`, Plasma/KWin scripts). The manifest includes permissive overrides for local use, but native packaging (AUR/.deb/.rpm) gives better desktop integration.
 - The manifest is a starting point; Flathub submission needs vendored dependencies and sandbox/permission review.
+
+
+## Universal Linux installer (GitHub release)
+
+`install-linux.sh` downloads the latest Linux release tarball from GitHub, verifies SHA256 when available, and installs binaries/files into `~/.local`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/NicolaeBlackfang/RustPaper/main/install-linux.sh | bash
+```
+
+It does **not** install system dependencies. Use AUR/native packages for automatic dependency installation.

@@ -154,12 +154,24 @@ Stop with `Ctrl+C` or from the GUI.
 
 Open RustPaper — if a newer release is available, an **Update available: vX.Y.Z** banner appears in the top bar. Click **Update now**: the app downloads the installer from GitHub Releases, verifies its SHA256 against `SHA256SUMS.txt`, stops the player, installs silently after the GUI closes, and relaunches RustPaper (resuming playback if it was running).
 
-### Linux (manual / AUR)
+### Linux (manual / AUR / one-command installer)
 
 No automatic updater. Options:
 
-- **Arch Linux (recommended):** use the AUR templates in `packaging/aur/` (`rustpaper` source build or `rustpaper-bin` prebuilt release). They pull the needed runtime deps automatically.
-- **Release tarball:** extract and run `install.sh`:
+- **Arch Linux (recommended):** AUR templates in `packaging/aur/` (`rustpaper` source build or `rustpaper-bin` prebuilt). They install runtime deps automatically.
+- **One-command Linux installer (downloads latest GitHub release):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/NicolaeBlackfang/RustPaper/main/install-linux.sh | bash
+```
+
+This installs the RustPaper binaries/files to `~/.local` but **does not install system deps** (ffmpeg/libav, webkit2gtk/gtk). On Arch install deps with:
+
+```bash
+sudo pacman -S ffmpeg webkit2gtk-4.1 gtk3 qt6-multimedia qt6-multimedia-ffmpeg
+```
+
+- **Manual release tarball:**
 
 ```bash
 tar -xzf RustPaper-vX.Y.Z-linux-x86_64.tar.gz
