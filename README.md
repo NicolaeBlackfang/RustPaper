@@ -158,14 +158,14 @@ Open RustPaper — if a newer release is available, an **Update available: vX.Y.
 
 No automatic updater. Options:
 
-- **Arch Linux (recommended):** AUR templates in `packaging/aur/` (`rustpaper` source build or `rustpaper-bin` prebuilt). They install runtime deps automatically.
+- **Arch Linux (recommended):** use the AUR templates in `packaging/aur/` (`rustpaper` source build or `rustpaper-bin` prebuilt). AUR installs runtime deps automatically.
 - **One-command Linux installer (downloads latest GitHub release):**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/NicolaeBlackfang/RustPaper/main/install-linux.sh | bash
 ```
 
-This installs the RustPaper binaries/files to `~/.local` but **does not install system deps** (ffmpeg/libav, webkit2gtk/gtk). On Arch install deps with:
+This installs RustPaper files to `~/.local` but **does not install system deps**. On Arch install deps with:
 
 ```bash
 sudo pacman -S ffmpeg webkit2gtk-4.1 gtk3 qt6-multimedia qt6-multimedia-ffmpeg
@@ -179,6 +179,8 @@ cd RustPaper-vX.Y.Z-linux-x86_64
 sha256sum -c SHA256SUMS.txt   # optional, if you downloaded the checksums file
 ./install.sh
 ```
+
+Restart `rustpaper-gui` afterwards; your config and autostart selection remain intact.
 
 Restart `rustpaper-gui` afterwards; your config and autostart service remain intact.
 
@@ -194,15 +196,14 @@ Restart `rustpaper-gui` afterwards; your config and autostart service remain int
 
 - Single output per player process (run another instance with `--output` for another screen; on Windows use `--output all` to span all screens).
 - Stopping the wallpaper destroys the desktop overlay window; your original static wallpaper is untouched.
-- On KDE Plasma, an event-driven KWin watcher (`rustpaper-policy`) pauses the wallpaper when a fullscreen or maximized window covers the desktop (or while the screen is locked) and resumes it automatically. The layer-shell/Windows player also pauses on lock/battery (optional) and releases its decoder while hidden. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
-- Linux (Phase 3): the default `av` backend decodes in-process with single-threaded libav and writes BGRA directly into the Wayland SHM buffer (measured ~59 MB PSS at 1080p original speed with the GUI closed; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)). Use `--backend ffmpeg` for the legacy external-process decoder, with optional `--hwaccel auto|vaapi|vulkan` (default off, best-effort).
-- The GUI is a Tauri window (WebKitGTK/WebView2). Its RAM usage does not count as wallpaper RAM because it is only used for setup; closing it exits the GUI only and the wallpaper keeps running.
-- On KDE Plasma Wayland, RustPaper installs and uses a **Plasma wallpaper plugin** (`org.rustpaper.video`) so the video sits in the real desktop layer: desktop icons stay above it and right/left-click desktop menus work normally (requires `qt6-multimedia` + `qt6-multimedia-ffmpeg`). On other Wayland compositors it falls back to a `wlr-layer-shell` background surface (click-through).
-- Autostart always launches the single selected video; on Plasma the plugin itself persists across logins and the legacy layer-shell service is disabled so two wallpapers cannot start at once. The GUI highlights the currently active video with an **ACTIVE** badge and shows its name under **Active wallpaper**.
-- On KDE Plasma the native plugin uses its own QtMultimedia playback, so FPS/resolution caps and output selection apply to the `wlr-layer-shell` / Windows player instead.
-- See [docs/LINUX.md](docs/LINUX.md) for the full compositor matrix (KDE Plasma, Hyprland, Sway, Wayfire, River, Labwc, GNOME/X11 status), the `RUSTPAPER_BACKEND` override, and troubleshooting.
+- Linux playback modes: **KDE Plasma plugin** mode (`backend=plasma`, desktop icons/context menu intact) or **layer-shell player** mode (`backend=av` default, `ffmpeg`, or `mpv` when built with `backend-mpv`). The low-RAM `av` backend decodes in-process with single-threaded libav directly into Wayland SHM (measured ~59 MB PSS at 1080p original speed, GUI closed). Use `--backend ffmpeg` for the legacy external process. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- KDE plugin mode uses QtMultimedia playback; FPS/resolution caps, output selection, hwaccel, and pause-on-battery apply to the layer-shell/Windows player mode.
+- On KDE Plasma, an event-driven KWin watcher (`rustpaper-policy`) pauses the wallpaper when a fullscreen/maximized window covers the desktop (or while locked). The layer-shell/Windows player also pauses on lock/battery (optional) and releases its decoder while hidden.
+- The GUI is a Tauri window (WebKitGTK/WebView2). GUI RAM is not counted as wallpaper RAM (setup-only; close it after applying).
+- Autostart launches the single selected video. On KDE, plugin mode persists via Plasma config and disables the legacy `rustpaper.service`; layer-shell mode uses `rustpaper.service` with the selected options.
+- See [docs/LINUX.md](docs/LINUX.md) for compositor matrix, `RUSTPAPER_BACKEND` override, and troubleshooting.
 - See [docs/WINDOWS.md](docs/WINDOWS.md) for Windows-specific issues (SmartScreen, antivirus, WebView2, Explorer restarts, multi-monitor DPI, auto-updater, CPU usage).
-- The Windows installer bundles a GPL build of `ffmpeg`; see [LICENSE](LICENSE) and ffmpeg's own license notices.
+- The Windows installer bundles a GPL build of `ffmpeg`; see [LICENSE](LICENSE) and ffmpeg's license notices.
 
 ## Security
 

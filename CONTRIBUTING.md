@@ -32,12 +32,13 @@ Please keep changes focused, lightweight, and compatible with the project's low-
 - Rust toolchain (`cargo`, `rustc`)
 - `ffmpeg` and `ffprobe` (on Windows, `ffmpeg.exe` can be bundled in `GUI/src-tauri/resources/`)
 - For Linux GUI builds: Wayland session with `wlr-layer-shell` support and Tauri Linux dependencies (WebKitGTK 4.1 / GTK stack)
+- For KDE Plasma plugin testing: `qt6-multimedia`, `qt6-multimedia-ffmpeg`, `kpackagetool6`, `qdbus6`/`kwriteconfig6`
 - For Windows GUI bundling: Windows 10/11 + [Tauri CLI v2](https://v2.tauri.app/start/prerequisites/)
 
 Arch Linux (typical):
 
 ```bash
-sudo pacman -S ffmpeg webkit2gtk-4.1 gtk3 base-devel
+sudo pacman -S ffmpeg webkit2gtk-4.1 gtk3 base-devel qt6-multimedia qt6-multimedia-ffmpeg
 ```
 
 ### Build

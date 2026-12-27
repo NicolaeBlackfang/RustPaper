@@ -28,7 +28,7 @@ RustPaper is built to keep its attack surface small:
 
 - **Least privilege:** the player and GUI run as the normal logged-in user. No elevated privileges, no background system service, no kernel drivers.
 - **No telemetry or account data:** no analytics, no cloud account, no network access except the Windows updater's check against GitHub Releases.
-- **Verified Windows updates:** the updater checks `SHA256SUMS.txt` from the release before installing, stops playback before replacing files, and relaunches the app afterwards.
+- **Verified Windows updates:** the updater checks `SHA256SUMS.txt` from the release before installing, stops playback before replacing files, and relaunches the app afterwards. (The installer itself is currently unsigned.)
 - **Local-only configuration:** settings live in the user's config directory; autostart uses a user `systemd` unit (Linux) or a per-user `Run` registry value (Windows). The Windows static desktop wallpaper registry setting is never overwritten.
 - **Restricted external links:** the GUI only opens trusted RustPaper/GPL URLs in the system browser.
 - **Upstream media tooling:** the Windows installer bundles a GPL build of `ffmpeg` from the upstream CI workflow; Linux uses the distro's `ffmpeg`/`gst-launch-1.0` and QtMultimedia packages.

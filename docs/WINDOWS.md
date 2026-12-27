@@ -24,7 +24,7 @@ The desktop host window depends on Explorer's `WorkerW`. If you restart `explore
 - Plugging/unplugging a monitor or changing display scale may require **Apply** again.
 
 ### Auto-updater doesn't show an update
-The updater uses Windows' built-in `curl.exe` to reach `api.github.com` and GitHub Releases. Corporate firewalls, proxies, offline machines, or GitHub's unauthenticated API rate limit can block the check silently. You can always download the latest installer manually and verify `SHA256SUMS.txt`. Updates are not signed; if the silent install is blocked, close RustPaper and run the installer manually.
+The updater uses Windows' built-in `curl.exe` to reach `api.github.com` and GitHub Releases. Corporate firewalls, proxies, offline machines, or GitHub's unauthenticated API rate limit can block the check silently. You can always download the latest installer manually and verify `SHA256SUMS.txt`. Updates are not code-signed; the updater verifies release checksums, but if the silent install is blocked, close RustPaper and run the installer manually.
 
 ### No sound
 RustPaper's player is video-only (`ffmpeg -an`): it never plays audio on Windows. The Mute switch in the GUI affects the KDE Plasma plugin only.
@@ -33,7 +33,7 @@ RustPaper's player is video-only (`ffmpeg -an`): it never plays audio on Windows
 Only files supported by the bundled `ffmpeg.exe` play (see [Supported formats](../README.md#supported-formats)). Decoder errors are not surfaced as GUI dialogs, so an unsupported codec or a corrupted file results in a black wallpaper. Try a standard H.264 MP4 first, or pass your own `ffmpeg.exe` with `--ffmpeg`.
 
 ### High CPU / battery drain
-Playback runs at the video's original speed by default with single-threaded CPU decoding (measured ~161 MB RSS / ~134 MB PSS at 1080p, up to one full CPU core for demanding videos). Use the **Balanced (20 fps)** or **Low RAM (720p/15)** preset, or lower the resolution. The player now pauses automatically when the desktop is covered, the session is locked, or (optionally) on battery, and releases the decoder while paused; some edge cases (multi-monitor fullscreen on a different output) may still be missed until tested on real Windows hardware.
+Playback runs at the video's original speed by default with single-threaded CPU decoding (Linux measured ~161 MB RSS / ~134 MB PSS at 1080p with the old external-ffmpeg baseline; Windows numbers are unverified). Use the **Balanced (20 fps)** or **Low RAM (720p/15)** preset, or lower the resolution. The player now pauses automatically when the desktop is covered, the session is locked, or (optionally) on battery, and releases the decoder while paused; some edge cases (multi-monitor fullscreen on a different output) may still be missed until tested on real Windows hardware.
 
 ### Autostart not working
 Autostart uses a single per-user `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value named `RustPaper`, pointing to the selected video. Startup managers, group policies, or security tools can disable it. If the video file is moved or deleted, autostart has nothing to play — re-select a video and enable autostart again.

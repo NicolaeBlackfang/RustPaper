@@ -1,5 +1,7 @@
 # Packaging
 
+This folder contains Linux packaging/install helpers. Keep these in sync with `README.md` and `docs/LINUX.md`.
+
 ## Arch Linux (AUR)
 
 Two templates are provided:
@@ -21,6 +23,7 @@ Notes:
 - The player uses the in-process `av` backend by default and links to system FFmpeg/libav.
 - GUI depends on `webkit2gtk-4.1`.
 - KDE Plasma plugin mode needs `qt6-multimedia` + `qt6-multimedia-ffmpeg` (optional deps).
+- `-bin` packages are the easiest for end users; source packages must track local FFmpeg/ABI changes.
 
 ## Flatpak (local/WIP)
 

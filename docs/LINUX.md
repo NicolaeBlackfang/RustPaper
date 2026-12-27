@@ -35,11 +35,12 @@ RUSTPAPER_BACKEND=layer-shell rustpaper-gui
 ## Runtime behavior
 
 - **Original speed by default** (`fps = 0`); optional FPS cap and resolution downscale apply to the layer-shell player.
-- In Plasma plugin mode, playback is handled by QtMultimedia: the selected video, mute and fill mode apply; FPS/resolution caps and output selection apply to the layer-shell player instead.
-- On KDE, autostart is persisted by Plasma's wallpaper config; the legacy `rustpaper.service` is disabled so only one video starts at login. On other wlroots compositors, autostart uses a single-user `rustpaper.service` with one `--file` argument.
+- In Plasma plugin mode, playback is handled by QtMultimedia: the selected video, mute and fill mode apply; FPS/resolution caps, output selection, hardware-decode option, and pause-on-battery apply to the layer-shell player instead.
+- On KDE, `backend=plasma/plugin` uses the Plasma wallpaper plugin mode; `backend=av/ffmpeg/mpv` uses the RustPaper layer-shell player (low-RAM path). `RUSTPAPER_BACKEND=layer-shell|plasma` overrides for troubleshooting.
+- Autostart: Plasma plugin mode persists via Plasma wallpaper config (legacy `rustpaper.service` disabled). Layer-shell mode uses a single-user `rustpaper.service` with the selected video/options.
 - The GUI shows the active video with an **ACTIVE** badge and under **Active wallpaper**, lists detected monitors in the **Monitor / Output** dropdown, and fills the resolution fields from the selected video's detected resolution (editable to downscale).
 - The layer-shell player handles compositor resize events (e.g. panel show/hide, monitor mode change) by recreating its SHM buffer and restarting the decoder, and waits for `wl_buffer.release` before destroying old buffers.
-- A small KWin script (`rustpaper-policy`) sets a `Paused` key in the Plasma wallpaper config when a fullscreen or maximized window covers the screen; the Plasma plugin pauses playback and the layer-shell player releases its decoder until the desktop is visible again. The script is installed by `install.sh` and enabled by the GUI.
+- A small KWin script (`rustpaper-policy`) sets a `Paused` key in the Plasma wallpaper config when a fullscreen or maximized window covers the screen; the Plasma plugin pauses playback and the layer-shell player releases its decoder until the desktop is visible again. It is installed by `install.sh` / `install-linux.sh` (or the AUR package) and enabled by the GUI when available.
 
 ## Troubleshooting
 
@@ -47,4 +48,4 @@ RUSTPAPER_BACKEND=layer-shell rustpaper-gui
 - **`zwlr_layer_shell_v1 not available`:** your compositor doesn't support wlr-layer-shell (e.g. GNOME/Mutter or an X11 session).
 - **`Failed to connect to Wayland`:** the player needs `WAYLAND_DISPLAY` in its environment (login via a Wayland session, not X11).
 - **Wrong monitor:** pass `--output <name>` to `rustpaper` or fill the Output field in the GUI; available names are printed on startup.
-- **Video is slow / high RAM:** the default `av` backend decodes on the CPU into a single SHM buffer (~59 MB PSS at 1080p original speed). You can also try the GUI's 720p/15 or 20 fps preset, or `--backend ffmpeg` for the legacy external decoder. VA-API/auto hardware decoding was tested and increased RAM on this setup, so it is off by default.
+- **Video is slow / high RAM:** the default `av` backend decodes on the CPU into a single SHM buffer (~59 MB PSS at 1080p original speed, measured). Use the 720p/15 or 20 fps preset, or `--backend ffmpeg` for the legacy external decoder. VA-API/auto hardware decoding was tested and increased RAM on this setup, so it is off by default. `--backend mpv` exists only in `backend-mpv` builds and is not the default.
