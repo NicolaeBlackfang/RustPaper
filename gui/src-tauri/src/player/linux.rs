@@ -316,14 +316,19 @@ fn stop_layer_shell() {
         .stderr(Stdio::null())
         .status();
     if let Some(pid) = read_pid() {
-        let _ = Command::new("kill").arg("-TERM").arg(pid.to_string()).status();
+        let _ = Command::new("kill")
+            .arg("-TERM")
+            .arg(pid.to_string())
+            .status();
         std::thread::sleep(std::time::Duration::from_millis(150));
         if pid_alive(pid) {
             let _ = Command::new("kill").arg("-9").arg(pid.to_string()).status();
         }
     }
     let _ = fs::remove_file(pid_file());
-    let _ = Command::new("pkill").args(["-f", "rustpaper --file"]).status();
+    let _ = Command::new("pkill")
+        .args(["-f", "rustpaper --file"])
+        .status();
 }
 
 pub fn stop_player() {
@@ -340,6 +345,70 @@ pub fn stop_player() {
     }
 }
 
+/// Install and enable the event-driven KWin watcher that writes `Paused` into
+/// the Plasma wallpaper config whenever a fullscreen/maximized window covers the
+/// desktop. Best-effort: never fails the GUI if KDE tooling is missing.
+pub fn ensure_kwin_policy() {
+    if !is_kde_desktop() {
+        return;
+    }
+    let installed = dirs::home_dir()
+        .map(|h| {
+            h.join(".local/share/kwin/scripts/rustpaper-policy/metadata.json")
+                .is_file()
+        })
+        .unwrap_or(false);
+    if installed {
+        return;
+    }
+    let candidate_dirs: Vec<PathBuf> = std::env::current_exe()
+        .ok()
+        .and_then(|p| {
+            p.parent().map(|d| {
+                vec![
+                    d.to_path_buf(),
+                    d.join("..").join(".."),
+                    d.join("..").join("..").join(".."),
+                ]
+            })
+        })
+        .unwrap_or_default();
+    let mut candidates = candidate_dirs;
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd);
+    }
+    let script = candidates
+        .into_iter()
+        .map(|d| d.join("plasma/kwin-policy"))
+        .find(|p| p.join("metadata.json").is_file());
+    if let Some(script) = script {
+        let _ = Command::new("kpackagetool6")
+            .args(["--type", "KWin/Script", "-i"])
+            .arg(&script)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = Command::new("kwriteconfig6")
+        .args([
+            "--file",
+            "kwinrc",
+            "--group",
+            "Plugins",
+            "--key",
+            "rustpaper-policyEnabled",
+            "true",
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = Command::new("qdbus6")
+        .args(["org.kde.kwin", "/KWin", "reconfigure"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
 /// Apply video via the RustPaper Plasma wallpaper plugin (KDE Plasma Wayland/X11).
 /// This renders inside the real desktop layer, so desktop icons and the desktop
 /// right/left-click context menu behave normally.
@@ -347,6 +416,7 @@ pub fn try_start_plasma_plugin(cfg: &Config) -> Result<(), String> {
     if !is_plasma_session() {
         return Err("Not a Plasma session".into());
     }
+    ensure_kwin_policy();
     // Stop any old layer-shell player first so two wallpapers don't fight.
     stop_layer_shell();
     // The plugin is persistent in Plasma config; disable the old systemd
@@ -394,6 +464,17 @@ fn unit_contents(cfg: &Config) -> String {
     if !cfg.output.trim().is_empty() {
         exec.push_str(&format!(" --output {}", cfg.output.trim()));
     }
+    if cfg.pause_on_battery {
+        exec.push_str(" --pause-on-battery");
+    }
+    let hw = cfg.hwaccel.trim();
+    if !hw.is_empty() && hw != "off" && hw != "none" {
+        exec.push_str(&format!(" --hwaccel {}", hw));
+    }
+    let backend = cfg.backend.trim();
+    if !backend.is_empty() {
+        exec.push_str(&format!(" --backend {}", backend));
+    }
     format!(
         "[Unit]\nDescription=RustPaper live video wallpaper\nAfter=graphical-session.target\n\n\
          [Service]\nType=simple\n{}\nRestart=on-failure\nRestartSec=1\n\n\
@@ -409,7 +490,9 @@ fn write_service(cfg: &Config) -> Result<(), String> {
     fs::create_dir_all(&service_dir).map_err(|e| e.to_string())?;
     fs::write(service_dir.join("rustpaper.service"), unit_contents(cfg))
         .map_err(|e| e.to_string())?;
-    let _ = Command::new("systemctl").args(["--user", "daemon-reload"]).status();
+    let _ = Command::new("systemctl")
+        .args(["--user", "daemon-reload"])
+        .status();
     Ok(())
 }
 
@@ -417,7 +500,11 @@ pub fn write_autostart(cfg: &Config, _resource_dir: Option<&Path>) -> Result<(),
     write_service(cfg)
 }
 
-pub fn set_autostart(enabled: bool, cfg: &Config, _resource_dir: Option<&Path>) -> Result<(), String> {
+pub fn set_autostart(
+    enabled: bool,
+    cfg: &Config,
+    _resource_dir: Option<&Path>,
+) -> Result<(), String> {
     if enabled {
         if cfg.last_video.is_empty() {
             return Err("Pick a video before enabling autostart.".into());

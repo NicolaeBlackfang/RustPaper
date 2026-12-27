@@ -30,6 +30,7 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .manage(shared)
         .setup(|app| {
+            player::ensure_kwin_policy();
             let res = app.path().resource_dir().ok();
             if let Some(state) = app.try_state::<SharedState>() {
                 state.lock().unwrap().resource_dir = res;

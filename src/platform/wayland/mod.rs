@@ -1,21 +1,94 @@
+#[cfg(all(target_os = "linux", feature = "backend-mpv"))]
+mod mpv_backend;
 mod shm;
 mod state;
 
+use std::io;
 use std::time::{Duration, Instant};
 
+#[cfg(all(target_os = "linux", feature = "backend-av"))]
+use crate::decoder_av::AvDecoder;
+
 use wayland_client::Connection;
-use wayland_protocols_wlr::layer_shell::v1::client::{
-    zwlr_layer_shell_v1, zwlr_layer_surface_v1,
-};
+use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_layer_surface_v1};
 
 use crate::cli::Options;
 use crate::decoder::Decoder;
+use crate::policy::{Policy, Rect};
 use crate::signal;
+
+enum ActiveDecoder {
+    #[cfg(all(target_os = "linux", feature = "backend-av"))]
+    Av(AvDecoder),
+    Ffmpeg(Decoder),
+}
+
+impl ActiveDecoder {
+    fn spawn(opts: &Options, width: u32, height: u32) -> io::Result<Self> {
+        #[cfg(all(target_os = "linux", feature = "backend-av"))]
+        if opts.backend == "av" || opts.backend == "auto" {
+            match AvDecoder::spawn(&opts.video_path, width, height, opts.fps) {
+                Ok(d) => {
+                    eprintln!("Decoder: in-process libav (low-RAM CPU path)");
+                    return Ok(Self::Av(d));
+                }
+                Err(e) if opts.backend == "av" => return Err(e),
+                Err(e) => eprintln!("In-process libav unavailable ({}); using ffmpeg", e),
+            }
+        }
+        Decoder::spawn(
+            &opts.video_path,
+            width,
+            height,
+            opts.fps,
+            opts.mute,
+            opts.ffmpeg.as_deref(),
+            &[],
+            opts.hwaccel.as_deref(),
+        )
+        .map(Self::Ffmpeg)
+    }
+
+    fn read_frame(&mut self, frame: &mut [u8]) -> io::Result<()> {
+        match self {
+            #[cfg(all(target_os = "linux", feature = "backend-av"))]
+            Self::Av(d) => d.read_frame(frame),
+            Self::Ffmpeg(d) => d.read_frame(frame),
+        }
+    }
+
+    fn finish(&mut self) {
+        match self {
+            #[cfg(all(target_os = "linux", feature = "backend-av"))]
+            Self::Av(d) => d.finish(),
+            Self::Ffmpeg(d) => d.finish(),
+        }
+    }
+}
 
 use self::shm::ShmBuffer;
 use self::state::{pick_output, State};
 
 pub fn run(opts: &Options) {
+    if opts.backend.eq_ignore_ascii_case("mpv") {
+        #[cfg(all(target_os = "linux", feature = "backend-mpv"))]
+        {
+            mpv_backend::run(opts);
+            return;
+        }
+        #[cfg(not(all(target_os = "linux", feature = "backend-mpv")))]
+        {
+            eprintln!("mpv backend requested but this build was compiled without `backend-mpv` (libmpv). Falling back to default backend.");
+        }
+    }
+    #[cfg(all(target_os = "linux", not(feature = "backend-av")))]
+    if opts.backend == "av" || opts.backend == "auto" {
+        eprintln!("av backend requested but this build was compiled without `backend-av`. Falling back to external ffmpeg.");
+    }
+    run_ffmpeg(opts);
+}
+
+fn run_ffmpeg(opts: &Options) {
     let conn = Connection::connect_to_env()
         .expect("Failed to connect to Wayland (is WAYLAND_DISPLAY set?)");
     let mut event_queue = conn.new_event_queue();
@@ -27,25 +100,44 @@ pub fn run(opts: &Options) {
     event_queue.roundtrip(&mut state).unwrap();
     event_queue.roundtrip(&mut state).unwrap();
 
-    let compositor = state.compositor.clone().expect("wl_compositor not available");
+    let compositor = state
+        .compositor
+        .clone()
+        .expect("wl_compositor not available");
     let shm = state.shm.clone().expect("wl_shm not available");
     let layer_shell = state.layer_shell.clone().expect(
         "zwlr_layer_shell_v1 not available. This needs a compositor with wlr-layer-shell support (KDE Plasma 6 Wayland supports it).",
     );
 
-    let out_info = pick_output(&state.outputs, &opts.output).cloned().unwrap_or_else(|| {
-        let names: Vec<_> = state.outputs.iter().filter_map(|o| o.name.clone()).collect();
-        eprintln!("No outputs found. Available: {:?}", names);
-        std::process::exit(1);
-    });
+    let out_info = pick_output(&state.outputs, &opts.output)
+        .cloned()
+        .unwrap_or_else(|| {
+            let names: Vec<_> = state
+                .outputs
+                .iter()
+                .filter_map(|o| o.name.clone())
+                .collect();
+            eprintln!("No outputs found. Available: {:?}", names);
+            std::process::exit(1);
+        });
     if let Some(want) = &opts.output {
         if out_info.name.as_deref() != Some(want.as_str()) {
-            let names: Vec<_> = state.outputs.iter().filter_map(|o| o.name.clone()).collect();
-            eprintln!("Output '{}' not found; using {:?} (available: {:?})", want, out_info.name, names);
+            let names: Vec<_> = state
+                .outputs
+                .iter()
+                .filter_map(|o| o.name.clone())
+                .collect();
+            eprintln!(
+                "Output '{}' not found; using {:?} (available: {:?})",
+                want, out_info.name, names
+            );
         }
     }
     let out_name = out_info.name.clone().unwrap_or_else(|| "(unknown)".into());
-    eprintln!("Output: {} ({}x{})", out_name, out_info.width, out_info.height);
+    eprintln!(
+        "Output: {} ({}x{})",
+        out_name, out_info.width, out_info.height
+    );
 
     let surface = compositor.create_surface(&qh, ());
     let layer_surface = layer_shell.get_layer_surface(
@@ -79,18 +171,46 @@ pub fn run(opts: &Options) {
         return;
     }
 
-    let mut width = if opts.width > 0 { opts.width } else { state.conf_width };
-    let mut height = if opts.height > 0 { opts.height } else { state.conf_height };
-    if width == 0 { width = out_info.width.max(1) as u32; }
-    if height == 0 { height = out_info.height.max(1) as u32; }
+    let mut width = if opts.width > 0 {
+        opts.width
+    } else {
+        state.conf_width
+    };
+    let mut height = if opts.height > 0 {
+        opts.height
+    } else {
+        state.conf_height
+    };
+    if width == 0 {
+        width = out_info.width.max(1) as u32;
+    }
+    if height == 0 {
+        height = out_info.height.max(1) as u32;
+    }
     // Even dimensions avoid issues with some decoders.
     width -= width % 2;
     height -= height % 2;
 
-    let fps_label = if opts.fps == 0 { "original".to_string() } else { opts.fps.to_string() };
-    eprintln!("Render: {}x{} @ {} fps, mute={}", width, height, fps_label, opts.mute);
+    let fps_label = if opts.fps == 0 {
+        "original".to_string()
+    } else {
+        opts.fps.to_string()
+    };
+    eprintln!(
+        "Render: {}x{} @ {} fps, mute={}",
+        width, height, fps_label, opts.mute
+    );
     eprintln!("Video: {}", opts.video_path);
     eprintln!("Press Ctrl+C to stop.");
+
+    let screen = Rect {
+        x: out_info.x,
+        y: out_info.y,
+        width: out_info.width,
+        height: out_info.height,
+    };
+    let mut policy = Policy::new(opts.pause_on_battery);
+    let mut failures: u32 = 0;
 
     let mut shm_buf = ShmBuffer::new(&shm, &qh, width, height);
     // Old SHM buffers are kept alive until the compositor sends wl_buffer.release.
@@ -119,18 +239,48 @@ pub fn run(opts: &Options) {
             state.need_resize = false;
         }
 
-        let mut decoder = match Decoder::spawn(
-            &opts.video_path, width, height, opts.fps, opts.mute,
-            opts.ffmpeg.as_deref(), &[],
-        ) {
-            Ok(d) => d,
+        // Wait out pause conditions with no decoder running: the last rendered
+        // frame stays on the desktop while CPU/RAM drop to zero.
+        if let Some(reason) = policy.check(screen) {
+            eprintln!("Paused wallpaper ({}); decoder released", reason);
+            while policy.check(screen).is_some() {
+                if signal::should_stop() || state.closed || state.need_resize {
+                    break;
+                }
+                event_queue.dispatch_pending(&mut state).ok();
+                let _ = conn.flush();
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            if signal::should_stop() || state.closed {
+                break;
+            }
+            if state.need_resize {
+                continue;
+            }
+            eprintln!("Resuming wallpaper");
+        }
+
+        let mut decoder = match ActiveDecoder::spawn(opts, width, height) {
+            Ok(d) => {
+                failures = 0;
+                d
+            }
             Err(e) => {
-                eprintln!("Failed to start decoder (ffmpeg/gst-launch-1.0): {}", e);
-                std::process::exit(1);
+                failures = (failures + 1).min(4);
+                eprintln!(
+                    "Failed to start decoder (libav/ffmpeg/gst-launch-1.0): {}",
+                    e
+                );
+                std::thread::sleep(Duration::from_millis(250 << failures));
+                continue;
             }
         };
         loop {
             if signal::should_stop() || state.closed || state.need_resize {
+                break;
+            }
+            if let Some(reason) = policy.check(screen) {
+                eprintln!("Paused wallpaper ({}); decoder released", reason);
                 break;
             }
             event_queue.dispatch_pending(&mut state).ok();

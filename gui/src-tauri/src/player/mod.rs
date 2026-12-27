@@ -14,16 +14,18 @@ mod windows;
 #[cfg(target_os = "windows")]
 use windows as imp;
 
-pub use imp::{active_video, is_autostart_enabled, player_running, set_autostart, stop_player};
 #[cfg(target_os = "windows")]
 pub use imp::bundled_ffmpeg;
+pub use imp::{active_video, is_autostart_enabled, player_running, set_autostart, stop_player};
 #[cfg(not(target_os = "windows"))]
 pub fn bundled_ffmpeg(_: Option<&Path>) -> Option<PathBuf> {
     None
 }
 
 #[cfg(not(target_os = "windows"))]
-pub use linux::backend_name as system_backend;
+pub use linux::{backend_name as system_backend, ensure_kwin_policy};
+#[cfg(target_os = "windows")]
+pub fn ensure_kwin_policy() {}
 #[cfg(target_os = "windows")]
 pub fn system_backend() -> &'static str {
     "Win32 desktop (Progman/WorkerW)"
@@ -132,6 +134,17 @@ pub fn start_player(cfg: &Config, resource_dir: Option<&Path>) -> Result<i32, St
     if !cfg.output.trim().is_empty() {
         cmd.arg("--output").arg(cfg.output.trim());
     }
+    if cfg.pause_on_battery {
+        cmd.arg("--pause-on-battery");
+    }
+    let hw = cfg.hwaccel.trim();
+    if !hw.is_empty() && hw != "off" && hw != "none" {
+        cmd.arg("--hwaccel").arg(hw);
+    }
+    let backend = cfg.backend.trim();
+    if !backend.is_empty() {
+        cmd.arg("--backend").arg(backend);
+    }
     extra_args(resource_dir, &mut cmd);
     configure_command(&mut cmd);
     cmd.stdout(Stdio::from(log))
@@ -187,6 +200,17 @@ pub fn start_player(cfg: &Config, resource_dir: Option<&Path>) -> Result<i32, St
     }
     if !cfg.output.trim().is_empty() {
         cmd.arg("--output").arg(cfg.output.trim());
+    }
+    if cfg.pause_on_battery {
+        cmd.arg("--pause-on-battery");
+    }
+    let hw = cfg.hwaccel.trim();
+    if !hw.is_empty() && hw != "off" && hw != "none" {
+        cmd.arg("--hwaccel").arg(hw);
+    }
+    let backend = cfg.backend.trim();
+    if !backend.is_empty() {
+        cmd.arg("--backend").arg(backend);
     }
     extra_args(resource_dir, &mut cmd);
     configure_command(&mut cmd);

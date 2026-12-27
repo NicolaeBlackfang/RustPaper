@@ -1,7 +1,7 @@
 const invoke = window.__TAURI__?.core?.invoke;
 
 let state = {
-  config: { folder: '', last_video: '', fps: 0, width: 0, height: 0, mute: true, output: '' },
+  config: { folder: '', last_video: '', fps: 0, width: 0, height: 0, mute: true, output: '', pause_on_battery: false, hwaccel: 'off', backend: 'av' },
   videos: [],
   running: false,
   autostart: false,
@@ -43,6 +43,9 @@ function configFromUI() {
     height: parseInt($('heightInput').value || '0', 10) || 0,
     mute: $('muteSwitch').classList.contains('on'),
     output: $('outputSelect').value.trim(),
+    pause_on_battery: $('batterySwitch').classList.contains('on'),
+    hwaccel: $('hwaccelSelect').value.trim() || 'off',
+    backend: $('backendSelect').value.trim() || 'av',
   };
 }
 
@@ -66,8 +69,8 @@ function updateRamNote() {
   let w = parseInt($('widthInput').value || '0', 10) || 0;
   let h = parseInt($('heightInput').value || '0', 10) || 0;
   if (!(w > 0 && h > 0)) { w = 1920; h = 1080; }
-  const mb = Math.round(10 + (w * h) / (1920 * 1080) * 95);
-  $('ramNote').textContent = `~${mb} MB RAM @ ${w}x${h} (player + decoder, measured).`;
+  const pss = Math.round(52 + (w * h) / (1920 * 1080) * 7);
+  $('ramNote').textContent = `~${pss} MB PSS @ ${w}x${h} with GUI closed (in-process av backend, measured).`;
 }
 
 let outputsSig = '';
@@ -100,6 +103,10 @@ async function loadSystemInfo() {
     const [outs, info] = await Promise.all([invoke('list_outputs'), invoke('app_info')]);
     outputs = outs || [];
     appInfo = info;
+    if (isWindows()) {
+      $('backendSelect').closest('.field').style.display = 'none';
+      $('hwaccelSelect').closest('.field').style.display = 'none';
+    }
     $('sideVersion').textContent = `v${info.version}`;
     $('sideBackend').textContent = info.backend;
     $('aboutVersion').textContent = `v${info.version}`;
@@ -162,7 +169,10 @@ function render(payload, syncInputs = true) {
     }
   }
   setSwitch('muteSwitch', !!payload.config.mute);
+  setSwitch('batterySwitch', !!payload.config.pause_on_battery);
   setSwitch('autoSwitch', !!payload.autostart);
+  $('backendSelect').value = payload.config.backend || 'av';
+  $('hwaccelSelect').value = payload.config.hwaccel || 'off';
   updateFpsLabel();
   updateResLabel();
   updateRamNote();
@@ -360,7 +370,10 @@ function wire() {
   });
 
   $('muteSwitch').addEventListener('click', () => { toggleSwitch('muteSwitch'); });
+  $('batterySwitch').addEventListener('click', () => { toggleSwitch('batterySwitch'); });
   $('autoSwitch').addEventListener('click', () => { const on = toggleSwitch('autoSwitch'); setAutostart(on); });
+  $('backendSelect').addEventListener('change', () => { saveConfigOnly(); });
+  $('hwaccelSelect').addEventListener('change', () => { saveConfigOnly(); });
 
   $('presetOriginal').addEventListener('click', () => {
     $('fpsRange').value = 0; $('widthInput').value = 0; $('heightInput').value = 0;

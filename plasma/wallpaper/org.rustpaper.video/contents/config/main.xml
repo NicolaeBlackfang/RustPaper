@@ -22,5 +22,9 @@
       <label>Playback speed</label>
       <default>1.0</default>
     </entry>
+    <entry name="Paused" type="Bool">
+      <label>Pause while desktop is covered (set by the KWin policy watcher)</label>
+      <default>false</default>
+    </entry>
   </group>
 </kcfg>

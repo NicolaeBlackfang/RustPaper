@@ -28,9 +28,21 @@ impl ShmBuffer {
         let pool = shm.create_pool(file.as_fd(), size as i32, qh, ());
         let released = Arc::new(AtomicBool::new(true));
         let buffer = pool.create_buffer(
-            0, width as i32, height as i32, stride, wl_shm::Format::Argb8888, qh, released.clone(),
+            0,
+            width as i32,
+            height as i32,
+            stride,
+            wl_shm::Format::Argb8888,
+            qh,
+            released.clone(),
         );
-        Self { _file: file, mmap, buffer, size, released }
+        Self {
+            _file: file,
+            mmap,
+            buffer,
+            size,
+            released,
+        }
     }
 
     /// Mark this buffer as in use after attaching/committing it.
@@ -56,7 +68,8 @@ fn tempfile_shm(size: usize) -> std::io::Result<File> {
         name.as_c_str(),
         nix::fcntl::OFlag::O_RDWR | nix::fcntl::OFlag::O_CREAT | nix::fcntl::OFlag::O_EXCL,
         nix::sys::stat::Mode::from_bits_truncate(0o600),
-    ).map_err(|e| std::io::Error::from_raw_os_error(e as i32))?;
+    )
+    .map_err(|e| std::io::Error::from_raw_os_error(e as i32))?;
     let _ = nix::sys::mman::shm_unlink(name.as_c_str());
     let file = unsafe { File::from_raw_fd(fd.into_raw_fd()) };
     file.set_len(size as u64)?;

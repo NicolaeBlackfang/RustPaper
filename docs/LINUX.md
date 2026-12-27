@@ -5,7 +5,7 @@ RustPaper has two Linux backends, chosen automatically:
 | Backend | When used | How it renders |
 |---|---|---|
 | **KDE Plasma wallpaper plugin** (`org.rustpaper.video`) | KDE Plasma 6 Wayland/X11 session | QtMultimedia video item inside the real desktop wallpaper layer; desktop icons stay above it and left/right-click desktop menus work normally |
-| **`zwlr_layer_shell_v1` player** | Any compositor implementing wlr-layer-shell (and as an automatic fallback on KDE if the plugin is unavailable) | `rustpaper` reads raw BGRA frames from `ffmpeg` (or `gst-launch-1.0`) and draws them into a full-output `Background` layer surface with click-through input |
+| **`zwlr_layer_shell_v1` player** | Any compositor implementing wlr-layer-shell (and as an automatic fallback on KDE if the plugin is unavailable) | `rustpaper` decodes in-process via libav (`--backend av`, default) straight into a full-output `Background` SHM layer surface with click-through input; legacy `--backend ffmpeg` uses an external `ffmpeg`/`gst-launch-1.0` process |
 
 ## Compositor matrix
 
@@ -39,6 +39,7 @@ RUSTPAPER_BACKEND=layer-shell rustpaper-gui
 - On KDE, autostart is persisted by Plasma's wallpaper config; the legacy `rustpaper.service` is disabled so only one video starts at login. On other wlroots compositors, autostart uses a single-user `rustpaper.service` with one `--file` argument.
 - The GUI shows the active video with an **ACTIVE** badge and under **Active wallpaper**, lists detected monitors in the **Monitor / Output** dropdown, and fills the resolution fields from the selected video's detected resolution (editable to downscale).
 - The layer-shell player handles compositor resize events (e.g. panel show/hide, monitor mode change) by recreating its SHM buffer and restarting the decoder, and waits for `wl_buffer.release` before destroying old buffers.
+- A small KWin script (`rustpaper-policy`) sets a `Paused` key in the Plasma wallpaper config when a fullscreen or maximized window covers the screen; the Plasma plugin pauses playback and the layer-shell player releases its decoder until the desktop is visible again. The script is installed by `install.sh` and enabled by the GUI.
 
 ## Troubleshooting
 
@@ -46,4 +47,4 @@ RUSTPAPER_BACKEND=layer-shell rustpaper-gui
 - **`zwlr_layer_shell_v1 not available`:** your compositor doesn't support wlr-layer-shell (e.g. GNOME/Mutter or an X11 session).
 - **`Failed to connect to Wayland`:** the player needs `WAYLAND_DISPLAY` in its environment (login via a Wayland session, not X11).
 - **Wrong monitor:** pass `--output <name>` to `rustpaper` or fill the Output field in the GUI; available names are printed on startup.
-- **Video is slow / high RAM:** try the GUI's 720p/15 or 20 fps preset (layer-shell/Windows), or lower the source resolution. VA-API hardware decoding was tested and increased RAM on this setup, so RustPaper decodes on the CPU by default.
+- **Video is slow / high RAM:** the default `av` backend decodes on the CPU into a single SHM buffer (~59 MB PSS at 1080p original speed). You can also try the GUI's 720p/15 or 20 fps preset, or `--backend ffmpeg` for the legacy external decoder. VA-API/auto hardware decoding was tested and increased RAM on this setup, so it is off by default.

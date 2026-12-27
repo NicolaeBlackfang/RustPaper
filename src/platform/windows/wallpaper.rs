@@ -4,19 +4,18 @@ use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 
 use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
-    BeginPaint, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject,
-    EndPaint, GetDC, ReleaseDC, SelectObject, SetStretchBltMode, StretchBlt,
-    BITMAPINFO, BITMAPINFOHEADER, HGDIOBJ, BI_RGB, COLORONCOLOR, DIB_RGB_COLORS, HALFTONE,
-    PAINTSTRUCT, SRCCOPY,
+    BeginPaint, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, EndPaint, GetDC,
+    ReleaseDC, SelectObject, SetStretchBltMode, StretchBlt, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+    COLORONCOLOR, DIB_RGB_COLORS, HALFTONE, HGDIOBJ, PAINTSTRUCT, SRCCOPY,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows,
-    FindWindowExW, FindWindowW, GetWindowRect, PeekMessageW, PostQuitMessage, RegisterClassW,
-    SendMessageTimeoutW, SetWindowPos, TranslateMessage, UnregisterClassW,
-    HWND_BOTTOM, PM_REMOVE, SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    WM_CLOSE, WM_DESTROY, WM_ERASEBKGND, WM_PAINT, WNDCLASSW,
-    WS_CHILD, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP, WS_VISIBLE,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows, FindWindowExW,
+    FindWindowW, GetParent, GetWindowRect, PeekMessageW, PostQuitMessage, RegisterClassW,
+    SendMessageTimeoutW, SetParent, SetWindowPos, TranslateMessage, UnregisterClassW, HWND_BOTTOM,
+    PM_REMOVE, SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WM_CLOSE, WM_DESTROY,
+    WM_ERASEBKGND, WM_PAINT, WNDCLASSW, WS_CHILD, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+    WS_VISIBLE,
 };
 
 use super::monitor::ScreenRect;
@@ -100,11 +99,13 @@ impl WallpaperSurface {
             biClrImportant: 0,
         };
         let mut bits: *mut c_void = null_mut();
-        let dib = unsafe {
-            CreateDIBSection(hdc_mem, &bmi, DIB_RGB_COLORS, &mut bits, null_mut(), 0)
-        };
+        let dib =
+            unsafe { CreateDIBSection(hdc_mem, &bmi, DIB_RGB_COLORS, &mut bits, null_mut(), 0) };
         if dib.is_null() || bits.is_null() {
-            unsafe { DeleteDC(hdc_mem); UnregisterClassW(class_name.as_ptr(), instance) };
+            unsafe {
+                DeleteDC(hdc_mem);
+                UnregisterClassW(class_name.as_ptr(), instance)
+            };
             return Err("CreateDIBSection failed".into());
         }
         let old_bmp = unsafe { SelectObject(hdc_mem, dib) };
@@ -152,7 +153,10 @@ impl WallpaperSurface {
             SetWindowPos(
                 hwnd,
                 HWND_BOTTOM,
-                0, 0, 0, 0,
+                0,
+                0,
+                0,
+                0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
         }
@@ -167,7 +171,8 @@ impl WallpaperSurface {
 
     fn stretch_mode(&self) -> i32 {
         // 1:1 blit needs no color averaging; HALFTONE is only useful when scaling.
-        if self.frame_width as i32 == self.win_width && self.frame_height as i32 == self.win_height {
+        if self.frame_width as i32 == self.win_width && self.frame_height as i32 == self.win_height
+        {
             COLORONCOLOR
         } else {
             HALFTONE
@@ -184,12 +189,48 @@ impl WallpaperSurface {
             if !hdc.is_null() {
                 SetStretchBltMode(hdc, self.stretch_mode());
                 StretchBlt(
-                    hdc, 0, 0, self.win_width, self.win_height,
-                    self.hdc_mem, 0, 0, self.frame_width as i32, self.frame_height as i32,
+                    hdc,
+                    0,
+                    0,
+                    self.win_width,
+                    self.win_height,
+                    self.hdc_mem,
+                    0,
+                    0,
+                    self.frame_width as i32,
+                    self.frame_height as i32,
                     SRCCOPY,
                 );
                 ReleaseDC(self.hwnd, hdc);
             }
+        }
+    }
+
+    /// Re-parent to the current Progman/WorkerW if Explorer restarted or the
+    /// desktop host window was recreated (e.g. after sleep or DPI change).
+    pub fn heal_parent(&mut self, screen: &ScreenRect) {
+        if self.hwnd.is_null() {
+            return;
+        }
+        unsafe {
+            let parent = desktop_parent();
+            if parent.is_null() || parent == GetParent(self.hwnd) {
+                return;
+            }
+            let mut parent_rect = RECT::default();
+            if GetWindowRect(parent, &mut parent_rect) == 0 {
+                return;
+            }
+            SetParent(self.hwnd, parent);
+            SetWindowPos(
+                self.hwnd,
+                HWND_BOTTOM,
+                screen.x - parent_rect.left,
+                screen.y - parent_rect.top,
+                screen.width,
+                screen.height,
+                SWP_NOACTIVATE,
+            );
         }
     }
 
@@ -252,8 +293,16 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                 if !hdc.is_null() {
                     SetStretchBltMode(hdc, s.stretch_mode());
                     StretchBlt(
-                        hdc, 0, 0, s.win_width, s.win_height,
-                        s.hdc_mem, 0, 0, s.frame_width as i32, s.frame_height as i32,
+                        hdc,
+                        0,
+                        0,
+                        s.win_width,
+                        s.win_height,
+                        s.hdc_mem,
+                        0,
+                        0,
+                        s.frame_width as i32,
+                        s.frame_height as i32,
                         SRCCOPY,
                     );
                     EndPaint(hwnd, &ps);
@@ -279,12 +328,35 @@ unsafe fn desktop_parent() -> HWND {
     if !progman.is_null() {
         // Ask Explorer to spawn the WorkerW host (no-op on systems that already have it).
         // 0x052C with wParam=0xD is the Win32 message Explorer uses to reveal WorkerW.
-        SendMessageTimeoutW(progman, WM_SHOW_DESKTOP, 0xD, 0, SMTO_NORMAL, 1000, null_mut());
-        SendMessageTimeoutW(progman, WM_SHOW_DESKTOP, 0xD, 1, SMTO_NORMAL, 1000, null_mut());
+        SendMessageTimeoutW(
+            progman,
+            WM_SHOW_DESKTOP,
+            0xD,
+            0,
+            SMTO_NORMAL,
+            1000,
+            null_mut(),
+        );
+        SendMessageTimeoutW(
+            progman,
+            WM_SHOW_DESKTOP,
+            0xD,
+            1,
+            SMTO_NORMAL,
+            1000,
+            null_mut(),
+        );
     }
 
     // If Progman itself hosts SHELLDLL_DefView, parent directly to it.
-    if !FindWindowExW(progman, null_mut(), wide("SHELLDLL_DefView").as_ptr(), null()).is_null() {
+    if !FindWindowExW(
+        progman,
+        null_mut(),
+        wide("SHELLDLL_DefView").as_ptr(),
+        null(),
+    )
+    .is_null()
+    {
         return progman;
     }
 

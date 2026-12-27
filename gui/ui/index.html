@@ -115,12 +115,45 @@
                 <p class="help">Filled from the selected video's resolution; change it here to downscale. <span class="value" id="resValue">Native</span></p>
               </div>
 
+              <div class="field">
+                <div class="label-row">
+                  <label>Playback backend <span class="muted">(GUI RAM excluded)</span></label>
+                </div>
+                <select id="backendSelect" class="input select">
+                  <option value="av">av (default, lowest RAM: in-process libav)</option>
+                  <option value="mpv">mpv (libmpv, GPU-oriented; needs backend-mpv build)</option>
+                  <option value="ffmpeg">ffmpeg (external process, compatible)</option>
+                </select>
+                <p class="help">Layer-shell/Windows player only. KDE Plasma plugin uses QtMultimedia.</p>
+              </div>
+
+              <div class="field">
+                <div class="label-row">
+                  <label>Hardware decode <span class="muted">(ffmpeg backend)</span></label>
+                </div>
+                <select id="hwaccelSelect" class="input select">
+                  <option value="off">off (default)</option>
+                  <option value="auto">auto</option>
+                  <option value="vaapi">vaapi</option>
+                  <option value="vulkan">vulkan</option>
+                </select>
+                <p class="help">Best-effort; may increase RAM on CPU-only systems.</p>
+              </div>
+
               <div class="toggle-row">
                 <div>
                   <div class="toggle-label">Mute wallpaper</div>
                   <div class="muted small">Recommended for background playback</div>
                 </div>
                 <button class="switch on" id="muteSwitch" aria-pressed="true"><span></span></button>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-label">Pause on battery</div>
+                  <div class="muted small">Save power on laptops (fullscreen pause is always on)</div>
+                </div>
+                <button class="switch" id="batterySwitch" aria-pressed="false"><span></span></button>
               </div>
 
               <div class="toggle-row">
@@ -138,7 +171,7 @@
                 <button class="btn small" id="presetBalanced">Balanced (20 fps)</button>
                 <button class="btn small" id="presetLow">Low RAM (720p/15)</button>
               </div>
-              <p class="help" id="ramNote">~105 MB RAM @ 1920x1080 (player + decoder, measured).</p>
+              <p class="help" id="ramNote">~59 MB PSS @ 1920x1080 with the GUI closed (in-process av backend).</p>
             </div>
 
             <div class="card actions-card">
@@ -188,7 +221,7 @@
             </div>
             <ul class="bullets">
               <li><strong>Two small pieces:</strong> a tiny Rust player plus a minimal Tauri control GUI — no browser engine in the wallpaper itself.</li>
-              <li><strong>Low RAM:</strong> single-threaded ffmpeg (or gst-launch-1.0) decodes straight into a shared-memory/Win32 DIB surface; ~105 MB at 1080p with the GUI closed.</li>
+              <li><strong>Low RAM:</strong> the default <code>av</code> backend decodes in-process with single-threaded libav straight into the shared-memory/Win32 DIB surface; ~83 MB RSS / ~59 MB PSS at 1080p with the GUI closed (GUI RAM is not wallpaper RAM).</li>
               <li><strong>KDE Plasma:</strong> a native wallpaper plugin keeps the video in the real desktop layer, so icons stay above it and desktop menus work normally.</li>
               <li><strong>Other Wayland:</strong> a click-through <code>zwlr_layer_shell_v1</code> background surface; <strong>Windows:</strong> a desktop-window host behind the icons.</li>
               <li><strong>One video at a time</strong>, original speed by default (<code>fps = 0</code>), optional FPS cap and resolution downscale.</li>

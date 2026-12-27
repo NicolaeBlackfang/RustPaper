@@ -104,12 +104,19 @@ pub fn resolve(want: &Option<String>, screens: &[ScreenRect]) -> ScreenRect {
         if let Some(found) = screens.iter().find(|s| s.name.eq_ignore_ascii_case(spec)) {
             return found.clone();
         }
-        let names: Vec<_> = screens.iter().enumerate()
+        let names: Vec<_> = screens
+            .iter()
+            .enumerate()
             .map(|(i, s)| format!("{} ({})", i + 1, s.name))
             .collect();
-        eprintln!("Output '{}' not found. Available: {:?}. Using primary.", spec, names);
+        eprintln!(
+            "Output '{}' not found. Available: {:?}. Using primary.",
+            spec, names
+        );
     }
-    screens.iter().find(|s| s.primary)
+    screens
+        .iter()
+        .find(|s| s.primary)
         .or_else(|| screens.first())
         .cloned()
         .expect("no monitors found")
@@ -117,5 +124,8 @@ pub fn resolve(want: &Option<String>, screens: &[ScreenRect]) -> ScreenRect {
 
 pub fn describe(screen: &ScreenRect) -> String {
     let monitors = unsafe { GetSystemMetrics(SM_CMONITORS) };
-    format!("{} ({}x{} @ {},{}; {} monitor(s))", screen.name, screen.width, screen.height, screen.x, screen.y, monitors)
+    format!(
+        "{} ({}x{} @ {},{}; {} monitor(s))",
+        screen.name, screen.width, screen.height, screen.x, screen.y, monitors
+    )
 }

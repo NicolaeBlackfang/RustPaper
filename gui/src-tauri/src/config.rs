@@ -5,7 +5,21 @@ use std::sync::{Arc, Mutex};
 use serde::{Deserialize, Serialize};
 
 pub const VIDEO_EXTS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "mpg", "mpeg"];
-pub const ALL_EXTS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "gif", "m4v", "mpg", "mpeg", "webp", "png", "jpg", "jpeg", "bmp"];
+pub const ALL_EXTS: &[&str] = &[
+    "mp4", "mkv", "webm", "mov", "avi", "gif", "m4v", "mpg", "mpeg", "webp", "png", "jpg", "jpeg",
+    "bmp",
+];
+
+fn default_hwaccel() -> String {
+    "off".to_string()
+}
+fn default_backend() -> String {
+    if cfg!(target_os = "linux") {
+        "av".to_string()
+    } else {
+        "ffmpeg".to_string()
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
@@ -16,6 +30,12 @@ pub struct Config {
     pub height: u32,
     pub mute: bool,
     pub output: String,
+    #[serde(default)]
+    pub pause_on_battery: bool,
+    #[serde(default = "default_hwaccel")]
+    pub hwaccel: String,
+    #[serde(default = "default_backend")]
+    pub backend: String,
 }
 
 impl Default for Config {
@@ -35,6 +55,9 @@ impl Default for Config {
             height: 0,
             mute: true,
             output: String::new(),
+            pause_on_battery: false,
+            hwaccel: default_hwaccel(),
+            backend: default_backend(),
         }
     }
 }
@@ -104,12 +127,23 @@ pub fn scan_media(folder: &Path) -> Vec<MediaEntry> {
         if !p.is_file() {
             continue;
         }
-        let ext = p.extension().and_then(|s| s.to_str()).unwrap_or("").to_lowercase();
+        let ext = p
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_lowercase();
         if !ALL_EXTS.contains(&ext.as_str()) {
             continue;
         }
-        let name = p.file_name().unwrap_or_default().to_string_lossy().to_string();
-        let size_mb = e.metadata().map(|m| m.len() as f64 / (1024.0 * 1024.0)).unwrap_or(0.0);
+        let name = p
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        let size_mb = e
+            .metadata()
+            .map(|m| m.len() as f64 / (1024.0 * 1024.0))
+            .unwrap_or(0.0);
         let is_video = VIDEO_EXTS.contains(&ext.as_str());
         out.push(MediaEntry {
             path: p.to_string_lossy().to_string(),

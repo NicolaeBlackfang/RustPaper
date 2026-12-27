@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "sajidasim@proton.me",
+                "Name": "Sajid Asim"
+            }
+        ],
+        "Description": "Pause the RustPaper video wallpaper when a fullscreen or screen-covering window is active (KDE Plasma)",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "rustpaper-policy",
+        "License": "GPL-3.0-only",
+        "Name": "RustPaper display policy",
+        "Version": "0.4.0",
+        "Website": "https://github.com/NicolaeBlackfang/RustPaper"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

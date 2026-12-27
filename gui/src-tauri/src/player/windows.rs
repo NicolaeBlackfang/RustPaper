@@ -178,7 +178,21 @@ fn autostart_command(cfg: &Config, resource_dir: Option<&Path>) -> String {
         line.push_str(" --audio");
     }
     if !cfg.output.trim().is_empty() {
-        line.push_str(&format!(" --output \"{}\"", cfg.output.trim().replace('"', "")));
+        line.push_str(&format!(
+            " --output \"{}\"",
+            cfg.output.trim().replace('"', "")
+        ));
+    }
+    if cfg.pause_on_battery {
+        line.push_str(" --pause-on-battery");
+    }
+    let hw = cfg.hwaccel.trim();
+    if !hw.is_empty() && hw != "off" && hw != "none" {
+        line.push_str(&format!(" --hwaccel {}", hw));
+    }
+    let backend = cfg.backend.trim();
+    if !backend.is_empty() {
+        line.push_str(&format!(" --backend {}", backend));
     }
     if let Some(ffmpeg) = bundled_ffmpeg(resource_dir) {
         line.push_str(&format!(" --ffmpeg \"{}\"", ffmpeg.display()));
@@ -188,12 +202,17 @@ fn autostart_command(cfg: &Config, resource_dir: Option<&Path>) -> String {
 
 fn write_run_entry(cfg: &Config, resource_dir: Option<&Path>) -> Result<(), String> {
     let value = autostart_command(cfg, resource_dir);
-    let output = reg(&["add", RUN_KEY, "/v", RUN_VALUE, "/t", "REG_SZ", "/d", &value, "/f"])
-        .map_err(|e| e.to_string())?;
+    let output = reg(&[
+        "add", RUN_KEY, "/v", RUN_VALUE, "/t", "REG_SZ", "/d", &value, "/f",
+    ])
+    .map_err(|e| e.to_string())?;
     if output.status.success() {
         Ok(())
     } else {
-        Err(format!("reg add failed: {}", String::from_utf8_lossy(&output.stderr)))
+        Err(format!(
+            "reg add failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ))
     }
 }
 
@@ -205,7 +224,11 @@ pub fn write_autostart(cfg: &Config, resource_dir: Option<&Path>) -> Result<(), 
     Ok(())
 }
 
-pub fn set_autostart(enabled: bool, cfg: &Config, resource_dir: Option<&Path>) -> Result<(), String> {
+pub fn set_autostart(
+    enabled: bool,
+    cfg: &Config,
+    resource_dir: Option<&Path>,
+) -> Result<(), String> {
     if enabled {
         if cfg.last_video.is_empty() {
             return Err("Pick a video before enabling autostart.".into());

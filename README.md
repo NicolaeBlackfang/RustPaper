@@ -5,7 +5,8 @@
 <h1 align="center">RustPaper</h1>
 
 <p align="center">
-  A minimal, low-RAM <b>live video wallpaper</b> for <b>Linux (Wayland)</b> and <b>Windows 10/11</b>, built with Rust.
+  A minimal, low-RAM <b>live video wallpaper</b> for <b>Linux (Wayland)</b>, built with Rust.<br/>
+  <sub>Windows 10/11 support is <b>experimental</b> (untested on real hardware).</sub>
 </p>
 
 <p align="center">
@@ -15,7 +16,7 @@
   <a href="LICENSE">
     <img alt="License" src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge" />
   </a>
-  <img alt="Platform" src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-informational?style=for-the-badge" />
+  <img alt="Platform" src="https://img.shields.io/badge/Platform-Linux%20(primary)%20%7C%20Windows%20(experimental)-informational?style=for-the-badge" />
 </p>
 
 <p align="center">
@@ -34,8 +35,8 @@
 
 **RustPaper** is a lightweight live wallpaper engine with a small Rust player and a minimal Tauri GUI controller.
 
-- **Linux Wayland**: on KDE Plasma, uses a native Plasma wallpaper plugin (`org.rustpaper.video`) so the video behaves like a real desktop wallpaper (icons above, normal desktop menus); on other Wayland compositors, renders on the background layer via `zwlr_layer_shell_v1`.
-- **Windows 10/11**: renders into a desktop-window host (`Progman`/`WorkerW`) behind the desktop icons using Win32 GDI, with per-monitor DPI awareness.
+- **Linux Wayland (primary)**: on KDE Plasma, uses a native Plasma wallpaper plugin (`org.rustpaper.video`) so the video behaves like a real desktop wallpaper (icons above, normal desktop menus); on other Wayland compositors, renders on the background layer via `zwlr_layer_shell_v1`.
+- **Windows 10/11 (experimental)**: renders into a desktop-window host (`Progman`/`WorkerW`) behind the desktop icons using Win32 GDI, with per-monitor DPI awareness. Windows builds are provided but not yet runtime-validated on real hardware.
 
 It focuses on low RAM usage, simple controls, and native background rendering without replacing your static wallpaper.
 
@@ -53,31 +54,32 @@ It focuses on low RAM usage, simple controls, and native background rendering wi
 | Platform | Asset | Notes |
 | --- | --- | --- |
 | Linux x86_64 | `RustPaper-v0.3.0-linux-x86_64.tar.gz` | Includes player, GUI, `install.sh`, icon, Plasma plugin & docs |
-| Windows 10/11 x86_64 | `RustPaper_0.3.0_x64-setup.exe` | NSIS installer bundling player + GUI + GPL `ffmpeg.exe` + auto-updater |
+| Windows 10/11 x86_64 (experimental) | `RustPaper_0.3.0_x64-setup.exe` | NSIS installer bundling player + GUI + GPL `ffmpeg.exe` + auto-updater. **Experimental / untested on real hardware.** |
 
 Verify your download against `SHA256SUMS.txt` from the same release.
 
-> **Note:** The Windows installer is unsigned, so Windows SmartScreen may show a warning on first run. Choose **More info → Run anyway**.
+> **Note:** Windows support is experimental and currently untested on real hardware. The Windows installer is unsigned, so Windows SmartScreen may show a warning on first run. Choose **More info → Run anyway**.
 
 ## Features
 
-- Native wallpaper rendering: Wayland layer-shell on Linux, desktop host window on Windows 10/11
-- Low RAM design (~105 MB RSS / ~90 MB PSS at 1080p for player + decoder; single-threaded ffmpeg, zero-copy frame decode, mmap-backed frame buffers)
+- Native wallpaper rendering: Wayland layer-shell on Linux (primary). Windows desktop-host rendering is experimental.
+- Low RAM design (in-process single-threaded libav decode straight into mmap-backed SHM, no intermediate frame). Player RAM (GUI closed) is the metric that matters: layer-shell/player ~83 MB RSS / ~59 MB PSS at 1080p original speed (CPU-only), down from ~200 MB RSS / ~150 MB PSS with the external-ffmpeg backend — see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
 - Original video speed by default (`fps = 0` / `--fps 0`)
 - Optional FPS cap (for lower CPU/GPU/power use)
+- Pause on fullscreen/lock (and optional battery) with decoder released while hidden (Linux/KDE best supported)
 - Resolution override (or native screen resolution)
 - Output / monitor selection (`--output`; on Windows: device name, 1-based index, or `all`)
 - Autostart on login:
   - Linux: user `systemd` service
-  - Windows: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+  - Windows (experimental): `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
 - Minimal Tauri GUI with a sidebar for **Wallpaper**, **About** (builder & backend details) and **License** (GPL-3.0-only):
   - browse any folder (folder picker only; pick videos from the list)
-  - monitor dropdown listing detected displays with resolutions, plus Auto (and All monitors on Windows)
+  - monitor dropdown listing detected displays with resolutions, plus Auto (and All monitors on Windows, experimental)
   - resolution fields auto-filled from the video's detected resolution, editable to downscale
   - apply / stop wallpaper, active-video indicator
   - save settings & toggle autostart
   - wallpaper keeps running when the GUI is minimized or closed
-- **Windows auto-updater:** checks GitHub Releases on startup, verifies `SHA256SUMS.txt`, installs the latest NSIS setup silently, and relaunches the app (resuming the player if it was running)
+- **Windows auto-updater (experimental):** checks GitHub Releases on startup, verifies `SHA256SUMS.txt`, installs the latest NSIS setup silently, and relaunches the app (resuming the player if it was running)
 - **Linux updates:** manual via `install.sh` (see [Updating](#updating))
 
 ## Supported formats
@@ -89,7 +91,7 @@ In the GUI, browse any folder and choose from:
 | Video | `mp4`, `mkv`, `webm`, `mov`, `avi`, `m4v`, `mpg`, `mpeg` |
 | Images / animated | `gif`, `webp`, `png`, `jpg`, `jpeg`, `bmp` |
 
-The player itself is not limited to that list: any video container/codec supported by `ffmpeg` (or `gst-launch-1.0` on Linux) can be passed directly with `--file`, including `flv`, `wmv`, `ts`, `ogv`, and more. On KDE Plasma, playback is handled by QtMultimedia with its FFmpeg backend, so coverage depends on your installed Qt6 multimedia plugins. Only video is played — audio is not output.
+The player itself is not limited to that list: any video container/codec supported by libavcodec (or `ffmpeg` / `gst-launch-1.0` on Linux) can be passed directly with `--file`, including `flv`, `wmv`, `ts`, `ogv`, and more. On KDE Plasma, playback is handled by QtMultimedia with its FFmpeg backend, so coverage depends on your installed Qt6 multimedia plugins. Only video is played — audio is not output.
 
 ## Requirements
 
@@ -99,19 +101,19 @@ The player itself is not limited to that list: any video container/codec support
 - `ffmpeg` and `ffprobe` (or `gst-launch-1.0` as a fallback)
 - On KDE Plasma: `kpackagetool6`, `qdbus6`, and QtMultimedia with its FFmpeg backend (`qt6-multimedia` + `qt6-multimedia-ffmpeg` on Arch) for the native video wallpaper plugin
 - On other Wayland compositors: compositor support for `wlr-layer-shell`
-- Tauri GUI runtime dependencies (WebKitGTK 4.1 / GTK stack)
+- GUI: Tauri 2 (WebKitGTK on Linux, WebView2 on Windows). GUI RAM is excluded from the wallpaper metric — it is setup-only and closes while the player keeps running.
 
 Arch Linux (typical, KDE Plasma):
 
 ```bash
-sudo pacman -S ffmpeg webkit2gtk-4.1 gtk3 qt6-multimedia qt6-multimedia-ffmpeg
+sudo pacman -S ffmpeg qt6-multimedia qt6-multimedia-ffmpeg webkit2gtk-4.1
 ```
 
-### Windows 10/11
+### Windows 10/11 (experimental)
 
 - Windows 10 (1809+) or Windows 11, x86_64
-- WebView2 runtime (installed by the NSIS installer if missing; already present on Windows 11 and most Windows 10 systems)
 - `ffmpeg.exe` — bundled in the official installer, or provide your own via `--ffmpeg`
+- Note: Windows support is experimental and has not been runtime-validated on real hardware yet.
 
 ## Usage
 
@@ -172,8 +174,9 @@ Restart `rustpaper-gui` afterwards; your config and autostart service remain int
 
 - Single output per player process (run another instance with `--output` for another screen; on Windows use `--output all` to span all screens).
 - Stopping the wallpaper destroys the desktop overlay window; your original static wallpaper is untouched.
-- No pause-on-fullscreen/battery behavior yet (kept intentionally minimal).
-- On some Wayland/WebKitGTK setups, the GUI may use an XWayland fallback for stability.
+- On KDE Plasma, an event-driven KWin watcher (`rustpaper-policy`) pauses the wallpaper when a fullscreen or maximized window covers the desktop (or while the screen is locked) and resumes it automatically. The layer-shell/Windows player also pauses on lock/battery (optional) and releases its decoder while hidden. See [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- Linux (Phase 3): the default `av` backend decodes in-process with single-threaded libav and writes BGRA directly into the Wayland SHM buffer (measured ~59 MB PSS at 1080p original speed with the GUI closed; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)). Use `--backend ffmpeg` for the legacy external-process decoder, with optional `--hwaccel auto|vaapi|vulkan` (default off, best-effort).
+- The GUI is a Tauri window (WebKitGTK/WebView2). Its RAM usage does not count as wallpaper RAM because it is only used for setup; closing it exits the GUI only and the wallpaper keeps running.
 - On KDE Plasma Wayland, RustPaper installs and uses a **Plasma wallpaper plugin** (`org.rustpaper.video`) so the video sits in the real desktop layer: desktop icons stay above it and right/left-click desktop menus work normally (requires `qt6-multimedia` + `qt6-multimedia-ffmpeg`). On other Wayland compositors it falls back to a `wlr-layer-shell` background surface (click-through).
 - Autostart always launches the single selected video; on Plasma the plugin itself persists across logins and the legacy layer-shell service is disabled so two wallpapers cannot start at once. The GUI highlights the currently active video with an **ACTIVE** badge and shows its name under **Active wallpaper**.
 - On KDE Plasma the native plugin uses its own QtMultimedia playback, so FPS/resolution caps and output selection apply to the `wlr-layer-shell` / Windows player instead.

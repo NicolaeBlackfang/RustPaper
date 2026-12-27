@@ -43,14 +43,20 @@ fn hidden(cmd: &mut Command) {
 
 fn curl(args: &[&str]) -> Result<Vec<u8>, String> {
     let mut cmd = Command::new("curl.exe");
-    cmd.arg("-fsSL").arg("--connect-timeout").arg("8")
-        .arg("--max-time").arg("60")
-        .arg("-H").arg(&format!("User-Agent: {}", USER_AGENT))
+    cmd.arg("-fsSL")
+        .arg("--connect-timeout")
+        .arg("8")
+        .arg("--max-time")
+        .arg("60")
+        .arg("-H")
+        .arg(&format!("User-Agent: {}", USER_AGENT))
         .args(args)
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null());
     hidden(&mut cmd);
-    let out = cmd.output().map_err(|e| format!("curl.exe failed: {}", e))?;
+    let out = cmd
+        .output()
+        .map_err(|e| format!("curl.exe failed: {}", e))?;
     if !out.status.success() {
         return Err("download failed".into());
     }
@@ -81,22 +87,21 @@ fn is_newer(remote: &str, current: &str) -> bool {
 fn release_info() -> Option<(Release, Vec<u8>)> {
     let body = curl(&[LATEST_API]).ok()?;
     let rel: Release = serde_json::from_slice(&body).ok()?;
-    let sums = rel.assets.iter()
+    let sums = rel
+        .assets
+        .iter()
         .find(|a| a.name.eq_ignore_ascii_case("SHA256SUMS.txt"))
         .and_then(|a| curl(&[&a.browser_download_url]).ok())?;
     Some((rel, sums))
 }
 
 fn asset_hash(sums: &[u8], name: &str) -> Option<String> {
-    String::from_utf8_lossy(sums)
-        .lines()
-        .find_map(|line| {
-            let mut parts = line.split_whitespace();
-            let hash = parts.next()?;
-            let file = parts.next()?;
-            (file.eq_ignore_ascii_case(name) && hash.len() == 64)
-                .then(|| hash.to_string())
-        })
+    String::from_utf8_lossy(sums).lines().find_map(|line| {
+        let mut parts = line.split_whitespace();
+        let hash = parts.next()?;
+        let file = parts.next()?;
+        (file.eq_ignore_ascii_case(name) && hash.len() == 64).then(|| hash.to_string())
+    })
 }
 
 pub fn check_update() -> Option<UpdateInfo> {
@@ -133,7 +138,10 @@ fn player_launch_args(cfg: &Config, resource_dir: Option<&Path>) -> String {
     }
     line.push_str(if cfg.mute { " --mute" } else { " --audio" });
     if !cfg.output.trim().is_empty() {
-        line.push_str(&format!(" --output \"{}\"", cfg.output.trim().replace('"', "")));
+        line.push_str(&format!(
+            " --output \"{}\"",
+            cfg.output.trim().replace('"', "")
+        ));
     }
     if let Some(ffmpeg) = player::bundled_ffmpeg(resource_dir) {
         line.push_str(&format!(" --ffmpeg \"{}\"", ffmpeg.display()));
@@ -143,10 +151,13 @@ fn player_launch_args(cfg: &Config, resource_dir: Option<&Path>) -> String {
 
 pub fn install_update(app: AppHandle, info: UpdateInfo) -> Result<(), String> {
     let (rel, sums) = release_info().ok_or("Could not reach GitHub Releases")?;
-    let asset = rel.assets.iter().find(|a| a.browser_download_url == info.url)
+    let asset = rel
+        .assets
+        .iter()
+        .find(|a| a.browser_download_url == info.url)
         .ok_or("Update asset not found in latest release")?;
-    let expected = asset_hash(&sums, &asset.name)
-        .ok_or("SHA256SUMS.txt has no checksum for the installer")?;
+    let expected =
+        asset_hash(&sums, &asset.name).ok_or("SHA256SUMS.txt has no checksum for the installer")?;
     if !expected.eq_ignore_ascii_case(&info.hash) {
         return Err("Release checksum mismatch".into());
     }
@@ -187,7 +198,10 @@ pub fn install_update(app: AppHandle, info: UpdateInfo) -> Result<(), String> {
     script.push_str(&format!("\"{}\" /S\r\n", setup.display()));
     script.push_str(&format!("start \"\" \"{}\"\r\n", relaunched_gui.display()));
     if was_running && !cfg.last_video.is_empty() {
-        script.push_str(&format!("start \"\" /B {}\r\n", player_launch_args(&cfg, resource_dir.as_deref())));
+        script.push_str(&format!(
+            "start \"\" /B {}\r\n",
+            player_launch_args(&cfg, resource_dir.as_deref())
+        ));
     }
     fs::write(&helper, script).map_err(|e| e.to_string())?;
 
@@ -195,7 +209,8 @@ pub fn install_update(app: AppHandle, info: UpdateInfo) -> Result<(), String> {
     cmd.arg("/C")
         .arg(format!("start \"\" /B \"{}\"", helper.display()));
     hidden(&mut cmd);
-    cmd.spawn().map_err(|e| format!("Failed to start updater: {}", e))?;
+    cmd.spawn()
+        .map_err(|e| format!("Failed to start updater: {}", e))?;
 
     // The helper waits for this PID to disappear, so exit immediately.
     std::process::exit(0);

@@ -51,7 +51,20 @@ WallpaperItem {
     // Re-apply when config changes (e.g. user picks a new video from GUI).
     Connections {
         target: root.configuration
-        function onVideoChanged() { video.source = root.toUrl(root.configuration.Video || ""); video.play(); }
+        function onVideoChanged() {
+            video.source = root.toUrl(root.configuration.Video || "");
+            if (root.configuration.Paused !== true) video.play();
+        }
         function onMuteChanged() { video.muted = root.configuration.Mute !== false; video.volume = video.muted ? 0.0 : 1.0; }
+        // Set by the RustPaper KWin policy watcher while a fullscreen/covering
+        // window hides the desktop; keeps the last frame with no decoding CPU.
+        function onPausedChanged() {
+            if (root.configuration.Paused === true) video.pause();
+            else video.play();
+        }
+    }
+
+    Component.onCompleted: {
+        if (root.configuration.Paused === true) video.pause();
     }
 }

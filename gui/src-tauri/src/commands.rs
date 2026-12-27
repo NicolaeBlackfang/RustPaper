@@ -99,8 +99,15 @@ pub fn open_external(url: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn open_folder(path: String) -> Result<(), String> {
-    let program = if cfg!(target_os = "windows") { "explorer" } else { "xdg-open" };
-    Command::new(program).arg(&path).spawn().map_err(|e| e.to_string())?;
+    let program = if cfg!(target_os = "windows") {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    Command::new(program)
+        .arg(&path)
+        .spawn()
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -112,7 +119,10 @@ pub fn check_update() -> Option<crate::updater::UpdateInfo> {
 
 #[cfg(target_os = "windows")]
 #[tauri::command]
-pub fn install_update(app: tauri::AppHandle, info: crate::updater::UpdateInfo) -> Result<(), String> {
+pub fn install_update(
+    app: tauri::AppHandle,
+    info: crate::updater::UpdateInfo,
+) -> Result<(), String> {
     crate::updater::install_update(app, info)
 }
 

@@ -18,31 +18,74 @@ impl Decoder {
         mute: bool,
         ffmpeg: Option<&Path>,
         extra_dirs: &[PathBuf],
+        hwaccel: Option<&str>,
+    ) -> io::Result<Self> {
+        let hw = hwaccel.map(str::trim).filter(|s| !s.is_empty());
+        match Self::spawn_ffmpeg(video, width, height, fps, mute, ffmpeg, extra_dirs, hw) {
+            Ok(d) => Ok(d),
+            Err(e) if hw.is_some() => {
+                eprintln!(
+                    "ffmpeg hwaccel {:?} failed ({}); retrying without hwaccel",
+                    hw.unwrap_or_default(),
+                    e
+                );
+                Self::spawn_ffmpeg(video, width, height, fps, mute, ffmpeg, extra_dirs, None)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    fn spawn_ffmpeg(
+        video: &str,
+        width: u32,
+        height: u32,
+        fps: u32,
+        mute: bool,
+        ffmpeg: Option<&Path>,
+        extra_dirs: &[PathBuf],
+        hwaccel: Option<&str>,
     ) -> io::Result<Self> {
         let bin = find_ffmpeg(ffmpeg, extra_dirs);
         let vf = video_filter(width, height, fps);
 
         let mut cmd = Command::new(&bin);
         cmd.arg("-hide_banner")
-            .arg("-loglevel").arg("error")
-            .arg("-nostdin")
+            .arg("-loglevel")
+            .arg("error")
+            .arg("-nostdin");
+        // Optional hardware decode (e.g. "auto", "vaapi", "vulkan"). Output is
+        // still downloaded to BGRA for the SHM/DIB path; this mainly reduces CPU
+        // and can reduce decoder working-set on supported systems.
+        if let Some(hw) = hwaccel.map(str::trim).filter(|s| !s.is_empty()) {
+            cmd.arg("-hwaccel").arg(hw);
+        }
+        cmd
             // Single-threaded decoding + filtering avoids ffmpeg's large per-thread
             // reference-frame pools; at 1080p this cuts decoder RSS roughly in half
             // with no change in output quality.
             // Note: do NOT pass -fflags nobuffer with -re; on H.264 files with
             // B-frames it stalls the first frames for several seconds and shifts
             // the decoded output.
-            .arg("-filter_threads").arg("1")
-            .arg("-threads").arg("1")
-            .arg("-stream_loop").arg("-1")
+            .arg("-filter_threads")
+            .arg("1")
+            .arg("-threads")
+            .arg("1")
+            .arg("-stream_loop")
+            .arg("-1")
             .arg("-re")
-            .arg("-i").arg(video)
-            .arg("-map").arg("0:v:0")
+            .arg("-i")
+            .arg(video)
+            .arg("-map")
+            .arg("0:v:0")
             .arg("-an")
-            .arg("-vf").arg(&vf)
-            .arg("-threads").arg("1")
-            .arg("-f").arg("rawvideo")
-            .arg("-pix_fmt").arg("bgra")
+            .arg("-vf")
+            .arg(&vf)
+            .arg("-threads")
+            .arg("1")
+            .arg("-f")
+            .arg("rawvideo")
+            .arg("-pix_fmt")
+            .arg("bgra")
             .arg("pipe:1");
         // glibc grows its mmap threshold when large frame buffers are freed, so
         // subsequent 8 MB BGRA frames get allocated from the heap and never
@@ -69,7 +112,10 @@ impl Decoder {
                 {
                     return Err(io::Error::new(
                         io::ErrorKind::NotFound,
-                        format!("ffmpeg not found ({}). Reinstall RustPaper or pass --ffmpeg.", bin.display()),
+                        format!(
+                            "ffmpeg not found ({}). Reinstall RustPaper or pass --ffmpeg.",
+                            bin.display()
+                        ),
                     ));
                 }
             }
@@ -116,7 +162,11 @@ fn video_filter(width: u32, height: u32, fps: u32) -> String {
 
 /// Resolve the ffmpeg executable: explicit --ffmpeg, bundled resource, next to player, then PATH.
 pub fn find_ffmpeg(explicit: Option<&Path>, extra_dirs: &[PathBuf]) -> PathBuf {
-    let name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
+    let name = if cfg!(windows) {
+        "ffmpeg.exe"
+    } else {
+        "ffmpeg"
+    };
 
     if let Some(p) = explicit {
         return p.to_path_buf();
@@ -152,19 +202,32 @@ fn no_window(_: &mut Command) {}
 #[cfg(target_os = "linux")]
 fn spawn_gstreamer(file: &str, width: u32, height: u32, fps: u32, mute: bool) -> io::Result<Child> {
     // Fallback decoder for systems without ffmpeg.
-    let audio_sink = if mute { "fakesink sync=false" } else { "autoaudiosink sync=false" };
+    let audio_sink = if mute {
+        "fakesink sync=false"
+    } else {
+        "autoaudiosink sync=false"
+    };
+    let fps_part = if fps == 0 {
+        String::new()
+    } else {
+        format!(",framerate={}/1", fps.max(1))
+    };
+    // videorate is only useful when capping; for original speed it can add work.
+    let rate_part = if fps == 0 { "" } else { " ! videorate" };
     let pipeline = format!(
         "filesrc location=\"{}\" ! decodebin name=d \
-         d. ! queue max-size-buffers=1 leaky=downstream ! videoconvert ! videoscale add-borders=true ! videorate ! \
-         video/x-raw,format=BGRA,width={},height={},pixel-aspect-ratio=1/1,framerate={}/1 ! \
+         d. ! queue max-size-buffers=1 leaky=downstream ! videoconvert ! videoscale add-borders=true{} ! \
+         video/x-raw,format=BGRA,width={},height={},pixel-aspect-ratio=1/1{} ! \
          fdsink fd=1 sync=true \
          d. ! queue ! audioconvert ! audioresample ! {}",
         gstreamer_escape_path(file),
-        width, height, fps.max(1),
+        rate_part,
+        width, height, fps_part,
         audio_sink
     );
     let mut cmd = Command::new("gst-launch-1.0");
-    cmd.arg("-q").arg(pipeline)
+    cmd.arg("-q")
+        .arg(pipeline)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .stdin(Stdio::null());

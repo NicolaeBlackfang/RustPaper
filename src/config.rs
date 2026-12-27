@@ -10,6 +10,9 @@ pub struct FileConfig {
     pub height: Option<u32>,
     pub mute: Option<bool>,
     pub output: Option<String>,
+    pub pause_on_battery: Option<bool>,
+    pub hwaccel: Option<String>,
+    pub backend: Option<String>,
 }
 
 impl FileConfig {
@@ -38,7 +41,9 @@ fn parse(s: &str) -> Option<FileConfig> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let Some((k, v)) = line.split_once('=') else { continue };
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
         let k = k.trim();
         let v = unquote(v.trim());
         match k {
@@ -49,6 +54,9 @@ fn parse(s: &str) -> Option<FileConfig> {
             "height" => c.height = v.parse().ok(),
             "mute" => c.mute = v.parse().ok(),
             "output" => c.output = Some(v),
+            "pause_on_battery" => c.pause_on_battery = v.parse().ok(),
+            "hwaccel" => c.hwaccel = Some(v),
+            "backend" => c.backend = Some(v),
             _ => {}
         }
     }
@@ -57,7 +65,10 @@ fn parse(s: &str) -> Option<FileConfig> {
 
 /// Decode a TOML basic string, including escaped Windows path separators (`\\`).
 fn unquote(v: &str) -> String {
-    let inner = v.strip_prefix('"').and_then(|s| s.strip_suffix('"')).unwrap_or(v);
+    let inner = v
+        .strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .unwrap_or(v);
     let mut out = String::with_capacity(inner.len());
     let mut chars = inner.chars();
     while let Some(ch) = chars.next() {

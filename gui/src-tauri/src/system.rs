@@ -133,10 +133,7 @@ fn find_dims(s: &str) -> Option<(u32, u32)> {
         while r < b.len() && b[r].is_ascii_digit() {
             r += 1;
         }
-        if let (Ok(width), Ok(height)) = (
-            s[l..i].parse::<u32>(),
-            s[i + 1..r].parse::<u32>(),
-        ) {
+        if let (Ok(width), Ok(height)) = (s[l..i].parse::<u32>(), s[i + 1..r].parse::<u32>()) {
             if (16..=16384).contains(&width) && (16..=16384).contains(&height) {
                 return Some((width, height));
             }
@@ -174,7 +171,12 @@ fn wayland_outputs() -> Option<Vec<OutputInfo>> {
             _: &Connection,
             qh: &QueueHandle<Self>,
         ) {
-            if let wl_registry::Event::Global { name, interface, version } = event {
+            if let wl_registry::Event::Global {
+                name,
+                interface,
+                version,
+            } = event
+            {
                 if interface == "wl_output" {
                     let idx = state.outputs.len();
                     state.outputs.push(OutputInfo {
@@ -200,7 +202,12 @@ fn wayland_outputs() -> Option<Vec<OutputInfo>> {
             if let Some(info) = state.outputs.get_mut(*idx) {
                 match event {
                     wl_output::Event::Name { name } => info.name = name,
-                    wl_output::Event::Mode { width, height, flags, .. } => {
+                    wl_output::Event::Mode {
+                        width,
+                        height,
+                        flags,
+                        ..
+                    } => {
                         if let WEnum::Value(f) = flags {
                             if f.contains(wl_output::Mode::Current) && width > 0 && height > 0 {
                                 info.width = width;
@@ -288,7 +295,11 @@ pub fn list_outputs() -> Vec<OutputInfo> {
             let height = rc.bottom - rc.top;
             let out = &mut *(data as *mut Vec<OutputInfo>);
             if width > 0 && height > 0 {
-                out.push(OutputInfo { name, width, height });
+                out.push(OutputInfo {
+                    name,
+                    width,
+                    height,
+                });
             }
         }
         1
@@ -315,7 +326,9 @@ mod tests {
     fn parses_ffmpeg_dimensions() {
         assert_eq!(find_dims("1920x1080"), Some((1920, 1080)));
         assert_eq!(
-            find_dims("Stream #0:0: Video: h264 (High), yuv420p, 1920x1080 [SAR 1:1 DAR 16:9], 30 fps"),
+            find_dims(
+                "Stream #0:0: Video: h264 (High), yuv420p, 1920x1080 [SAR 1:1 DAR 16:9], 30 fps"
+            ),
             Some((1920, 1080))
         );
         assert_eq!(find_dims("audio 48000 Hz"), None);
