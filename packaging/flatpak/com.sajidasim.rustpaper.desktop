@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RustPaper
+Comment=Low-RAM live video wallpaper
+Exec=rustpaper-gui
+Icon=com.sajidasim.rustpaper
+Terminal=false
+Categories=Utility;Settings;
+StartupWMClass=RustPaper

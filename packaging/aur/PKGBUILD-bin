@@ -1,0 +1,61 @@
+# Maintainer: Sajid Asim <sajidasim@proton.me>
+pkgname=rustpaper-bin
+pkgver=0.3.0
+pkgrel=1
+pkgdesc='Low-RAM live video wallpaper for Linux (Wayland) and KDE Plasma (prebuilt release)'
+arch=('x86_64')
+url='https://github.com/NicolaeBlackfang/RustPaper'
+license=('GPL-3.0-only')
+depends=('ffmpeg' 'webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator')
+optdepends=(
+  'qt6-multimedia: KDE Plasma plugin playback'
+  'qt6-multimedia-ffmpeg: KDE Plasma plugin FFmpeg backend'
+)
+provides=('rustpaper')
+conflicts=('rustpaper')
+options=('!strip')
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/RustPaper-v$pkgver-linux-x86_64.tar.gz")
+sha256sums=('SKIP') # replace with SHA256SUMS.txt value from the release
+
+package() {
+  cd "$srcdir"
+  # The release tarball layout may vary by version; adjust paths if needed.
+  local root
+  root=$(find . -maxdepth 2 -type f -name rustpaper-gui -printf '%h\n' | head -n1)
+  if [[ -z "$root" ]]; then
+    root=$(find . -maxdepth 3 -type f -name install.sh -printf '%h\n' | head -n1)
+  fi
+  cd "$root"
+
+  install -Dm755 rustpaper "$pkgdir/usr/bin/rustpaper"
+  install -Dm755 rustpaper-gui "$pkgdir/usr/bin/rustpaper-gui"
+  install -Dm644 rustpaper.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/rustpaper.png" 2>/dev/null || \
+    install -Dm644 GUI/src-tauri/icons/icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/rustpaper.png"
+
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/rustpaper.desktop" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=RustPaper
+Comment=Low-RAM live video wallpaper
+Exec=rustpaper-gui
+Icon=rustpaper
+Terminal=false
+Categories=Utility;Settings;
+StartupWMClass=RustPaper
+DESK
+
+  if [[ -d GUI/linux/plasma-plugin ]]; then
+    mkdir -p "$pkgdir/usr/share/plasma/wallpapers/org.rustpaper.video"
+    cp -r GUI/linux/plasma-plugin/. "$pkgdir/usr/share/plasma/wallpapers/org.rustpaper.video/"
+  elif [[ -d plasma-wallpaper ]]; then
+    mkdir -p "$pkgdir/usr/share/plasma/wallpapers/org.rustpaper.video"
+    cp -r plasma-wallpaper/. "$pkgdir/usr/share/plasma/wallpapers/org.rustpaper.video/"
+  fi
+  if [[ -d GUI/linux/kwin-policy ]]; then
+    mkdir -p "$pkgdir/usr/share/kwin/scripts/rustpaper-policy"
+    cp -r GUI/linux/kwin-policy/. "$pkgdir/usr/share/kwin/scripts/rustpaper-policy/"
+  elif [[ -d kwin-policy ]]; then
+    mkdir -p "$pkgdir/usr/share/kwin/scripts/rustpaper-policy"
+    cp -r kwin-policy/. "$pkgdir/usr/share/kwin/scripts/rustpaper-policy/"
+  fi
+}

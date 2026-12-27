@@ -115,6 +115,11 @@ sudo pacman -S ffmpeg qt6-multimedia qt6-multimedia-ffmpeg webkit2gtk-4.1
 - `ffmpeg.exe` — bundled in the official installer, or provide your own via `--ffmpeg`
 - Note: Windows support is experimental and has not been runtime-validated on real hardware yet.
 
+## Linux packaging
+
+- **AUR (Arch, recommended):** `packaging/aur/PKGBUILD` (source) and `packaging/aur/PKGBUILD-bin` (prebuilt). These install runtime deps automatically.
+- **Flatpak (local/WIP):** `packaging/flatpak/com.sajidasim.rustpaper.yml`. Good for bundling deps, but Linux desktop integration (systemd user service / KDE tools) is limited by sandboxing.
+
 ## Usage
 
 ### GUI (recommended)
@@ -149,9 +154,12 @@ Stop with `Ctrl+C` or from the GUI.
 
 Open RustPaper — if a newer release is available, an **Update available: vX.Y.Z** banner appears in the top bar. Click **Update now**: the app downloads the installer from GitHub Releases, verifies its SHA256 against `SHA256SUMS.txt`, stops the player, installs silently after the GUI closes, and relaunches RustPaper (resuming playback if it was running).
 
-### Linux (manual)
+### Linux (manual / AUR)
 
-No automatic updater — extract the latest Linux release archive and run its installer:
+No automatic updater. Options:
+
+- **Arch Linux (recommended):** use the AUR templates in `packaging/aur/` (`rustpaper` source build or `rustpaper-bin` prebuilt release). They pull the needed runtime deps automatically.
+- **Release tarball:** extract and run `install.sh`:
 
 ```bash
 tar -xzf RustPaper-vX.Y.Z-linux-x86_64.tar.gz

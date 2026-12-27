@@ -43,7 +43,7 @@ RUSTPAPER_BACKEND=layer-shell rustpaper-gui
 
 ## Troubleshooting
 
-- **Black desktop on KDE after Apply:** make sure `qt6-multimedia` and `qt6-multimedia-ffmpeg` are installed, then re-run `install.sh` (or `kpackagetool6 --type Plasma/Wallpaper --upgrade ./plasma-wallpaper`) and restart `plasmashell`. Alternatively use `RUSTPAPER_BACKEND=layer-shell` for the click-through layer-shell player.
+- **Black desktop on KDE after Apply:** make sure `qt6-multimedia` and `qt6-multimedia-ffmpeg` are installed, then re-run `install.sh` (or `kpackagetool6 --type Plasma/Wallpaper --upgrade ./GUI/linux/plasma-plugin`) and restart `plasmashell`. Alternatively use `RUSTPAPER_BACKEND=layer-shell` for the click-through layer-shell player.
 - **`zwlr_layer_shell_v1 not available`:** your compositor doesn't support wlr-layer-shell (e.g. GNOME/Mutter or an X11 session).
 - **`Failed to connect to Wayland`:** the player needs `WAYLAND_DISPLAY` in its environment (login via a Wayland session, not X11).
 - **Wrong monitor:** pass `--output <name>` to `rustpaper` or fill the Output field in the GUI; available names are printed on startup.

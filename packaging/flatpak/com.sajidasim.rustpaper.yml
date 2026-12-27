@@ -1,0 +1,50 @@
+app-id: com.sajidasim.rustpaper
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.llvm18
+command: rustpaper-gui
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home
+  - --filesystem=xdg-videos:ro
+  - --talk-name=org.kde.plasmashell
+  - --talk-name=org.freedesktop.portal.Desktop
+  # Needed for systemd user service/autostart and KDE tooling integration.
+  # This weakens sandboxing; a native package is better for full integration.
+  - --talk-name=org.freedesktop.systemd1
+  - --filesystem=xdg-config/systemd/user:rw
+  - --filesystem=xdg-config/rustpaper:rw
+  - --filesystem=xdg-cache/rustpaper:rw
+  - --filesystem=xdg-runtime/rustpaper:rw
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm18/bin
+  env:
+    CARGO_HOME: /run/build/rustpaper/cargo
+    RUST_BACKTRACE: '1'
+
+modules:
+  - name: rustpaper
+    buildsystem: simple
+    build-commands:
+      - cargo --offline fetch --manifest-path Cargo.toml --verbose || true
+      - cargo build --release --frozen -p rustpaper -p rustpaper-gui
+      - install -Dm755 target/release/rustpaper /app/bin/rustpaper
+      - install -Dm755 target/release/rustpaper-gui /app/bin/rustpaper-gui
+      - install -Dm644 GUI/src-tauri/icons/icon.png /app/share/icons/hicolor/256x256/apps/com.sajidasim.rustpaper.png
+      - install -Dm644 packaging/flatpak/com.sajidasim.rustpaper.desktop /app/share/applications/com.sajidasim.rustpaper.desktop
+      - mkdir -p /app/share/plasma/wallpapers/org.rustpaper.video
+      - cp -r GUI/linux/plasma-plugin/. /app/share/plasma/wallpapers/org.rustpaper.video/
+      - mkdir -p /app/share/kwin/scripts/rustpaper-policy
+      - cp -r GUI/linux/kwin-policy/. /app/share/kwin/scripts/rustpaper-policy/
+    sources:
+      - type: dir
+        path: ../..
+      # For Flathub/local offline builds, vendor deps with:
+      #   python3 flatpak-cargo-generator.py Cargo.lock -o cargo-sources.json
+      # and add: - cargo-sources.json
