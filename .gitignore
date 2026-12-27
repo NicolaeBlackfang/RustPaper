@@ -19,3 +19,4 @@ Thumbs.db
 
 # Windows bundle resources (staged by CI)
 /gui/src-tauri/resources/
+GUI/src-tauri/gen

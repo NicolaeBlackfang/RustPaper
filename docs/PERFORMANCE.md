@@ -63,6 +63,6 @@ At 1080p original speed the footprint is ~2.5× lower in PSS than the external-f
 
 ## Next steps (planned)
 
-- **Option A (`--backend mpv`, feature `backend-mpv`):** libmpv render API skeleton exists in `src/platform/wayland/mpv_backend.rs` but cannot be linked/tested here because `libmpv` is not installed (`-lmpv` missing). If `mpv` is installed, build with `--features backend-mpv` and benchmark on a GPU machine; the raw `wl_egl_window_create` surface pointer also needs validation.
+- **Option A (`--backend mpv`, feature `backend-mpv`):** libmpv render API skeleton exists in `Backend/src/platform/linux/mpv_backend.rs` but cannot be linked/tested here because `libmpv` is not installed (`-lmpv` missing). If `mpv` is installed, build with `--features backend-mpv` and benchmark on a GPU machine; the raw `wl_egl_window_create` surface pointer also needs validation.
 - **Phase 3 (Windows):** Media Foundation / D3D11 zero-copy decode is the biggest potential win but riskiest (needs real Windows validation).
 - **Phase 4 (evidence):** add before/after tables per release (software vs hwaccel).

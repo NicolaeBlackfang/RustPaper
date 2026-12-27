@@ -47,8 +47,8 @@ jobs:
           Expand-Archive ffmpeg.zip -DestinationPath ffmpeg_tmp
           $ff = Get-ChildItem ffmpeg_tmp -Filter ffmpeg.exe -Recurse | Select-Object -First 1
           if (-not $ff) { throw "ffmpeg.exe not found in archive" }
-          New-Item -ItemType Directory -Force -Path gui/src-tauri/resources | Out-Null
-          Copy-Item $ff.FullName gui/src-tauri/resources/ffmpeg.exe
+          New-Item -ItemType Directory -Force -Path GUI/src-tauri/resources | Out-Null
+          Copy-Item $ff.FullName GUI/src-tauri/resources/ffmpeg.exe
 
       - name: Build player
         run: cargo build --release -p rustpaper
@@ -56,17 +56,17 @@ jobs:
       - name: Stage player for installer
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path gui/src-tauri/resources | Out-Null
-          Copy-Item target/release/rustpaper.exe gui/src-tauri/resources/rustpaper.exe
+          New-Item -ItemType Directory -Force -Path GUI/src-tauri/resources | Out-Null
+          Copy-Item target/release/rustpaper.exe GUI/src-tauri/resources/rustpaper.exe
 
       - name: Build and bundle Windows installer
-        working-directory: gui/src-tauri
+        working-directory: GUI/src-tauri
         run: tauri build
 
       - name: Create SHA256SUMS
         shell: pwsh
         run: |
-          $bundleDir = @("target/release/bundle/nsis", "gui/src-tauri/target/release/bundle/nsis") |
+          $bundleDir = @("target/release/bundle/nsis", "GUI/src-tauri/target/release/bundle/nsis") |
             Where-Object { Test-Path $_ } | Select-Object -First 1
           $bundle = if ($bundleDir) { Get-ChildItem $bundleDir -Filter "*.exe" | Select-Object -First 1 }
           if (-not $bundle) { throw "NSIS installer was not produced" }

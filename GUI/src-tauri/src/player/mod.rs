@@ -23,9 +23,11 @@ pub fn bundled_ffmpeg(_: Option<&Path>) -> Option<PathBuf> {
 }
 
 #[cfg(not(target_os = "windows"))]
-pub use linux::{backend_name as system_backend, ensure_kwin_policy};
+pub use linux::{backend_name as system_backend, ensure_kwin_policy, ensure_plasma_plugin};
 #[cfg(target_os = "windows")]
 pub fn ensure_kwin_policy() {}
+#[cfg(target_os = "windows")]
+pub fn ensure_plasma_plugin() {}
 #[cfg(target_os = "windows")]
 pub fn system_backend() -> &'static str {
     "Win32 desktop (Progman/WorkerW)"
@@ -84,23 +86,37 @@ pub fn start_player(cfg: &Config, resource_dir: Option<&Path>) -> Result<i32, St
     }
     stop_player();
 
-    // Prefer the native Plasma wallpaper plugin on KDE: the video sits in the real
-    // desktop layer so desktop icons and the desktop context menu work normally.
-    // RUSTPAPER_BACKEND=layer-shell forces the generic wlr-layer-shell player
-    // (useful on KDE for troubleshooting or testing the wlroots path);
-    // RUSTPAPER_BACKEND=plasma requires the plugin without silent fallback.
-    let backend = linux::backend_override();
-    if backend == "layer-shell" {
-        linux::restore_plasma_if_kde();
-    } else {
+    // Playback mode selection:
+    // - "plasma"/"plugin": KDE Plasma wallpaper plugin (desktop icons/context menu intact).
+    // - "av"/"ffmpeg"/"mpv"/"auto": RustPaper layer-shell player using the selected decoder backend.
+    //   This is the low-RAM path and honors hwaccel/pause-on-battery/backend settings.
+    // RUSTPAPER_BACKEND=layer-shell|plasma overrides for troubleshooting.
+    let env_backend = linux::backend_override();
+    let cfg_backend = cfg.backend.trim().to_lowercase();
+    let use_plasma = match env_backend.as_str() {
+        "layer-shell" => false,
+        "plasma" | "plugin" => true,
+        _ => matches!(cfg_backend.as_str(), "plasma" | "plugin"),
+    };
+
+    if use_plasma {
         match linux::try_start_plasma_plugin(cfg) {
             Ok(()) => {
                 let _ = write_autostart(cfg, resource_dir);
                 return Ok(0);
             }
-            Err(e) if backend == "plasma" => return Err(format!("Plasma plugin failed: {}", e)),
-            Err(_) => {} // fall back to the layer-shell player
+            Err(e)
+                if env_backend == "plasma"
+                    || env_backend == "plugin"
+                    || cfg_backend == "plasma"
+                    || cfg_backend == "plugin" =>
+            {
+                return Err(format!("Plasma plugin failed: {}", e));
+            }
+            Err(_) => {} // fall back to layer-shell player
         }
+    } else {
+        linux::restore_plasma_if_kde();
     }
 
     let bin = player_binary(resource_dir);
@@ -141,10 +157,12 @@ pub fn start_player(cfg: &Config, resource_dir: Option<&Path>) -> Result<i32, St
     if !hw.is_empty() && hw != "off" && hw != "none" {
         cmd.arg("--hwaccel").arg(hw);
     }
-    let backend = cfg.backend.trim();
-    if !backend.is_empty() {
-        cmd.arg("--backend").arg(backend);
-    }
+    let backend = if matches!(cfg_backend.as_str(), "" | "plasma" | "plugin") {
+        "av".to_string()
+    } else {
+        cfg_backend
+    };
+    cmd.arg("--backend").arg(backend);
     extra_args(resource_dir, &mut cmd);
     configure_command(&mut cmd);
     cmd.stdout(Stdio::from(log))

@@ -12,15 +12,29 @@ const PLASMA_IMAGE_PLUGIN: &str = "org.kde.image";
 pub fn player_binary(_resource_dir: Option<&Path>) -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
+            // Same directory as the GUI binary (workspace target/release).
             let cand = dir.join("rustpaper");
             if cand.is_file() {
                 return cand;
             }
-            let cand2 = dir.join("../../target/release/rustpaper");
-            if cand2.is_file() {
-                return cand2.canonicalize().unwrap_or(cand2);
+            // Dev/layout fallbacks.
+            for rel in [
+                "../../target/release/rustpaper",
+                "../../../target/release/rustpaper",
+                "../../../../target/release/rustpaper",
+            ] {
+                let c = dir.join(rel);
+                if c.is_file() {
+                    return c.canonicalize().unwrap_or(c);
+                }
             }
         }
+    }
+    // Workspace root fallback when launched from source tree.
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let c = cwd.join("target/release/rustpaper");
+    if c.is_file() {
+        return c;
     }
     PathBuf::from("rustpaper")
 }
@@ -91,8 +105,8 @@ pub fn restore_plasma_if_kde() {
 pub fn backend_name() -> &'static str {
     match backend_override().as_str() {
         "layer-shell" => "Wayland layer-shell (forced)",
-        "plasma" if is_kde_desktop() => "KDE Plasma wallpaper plugin (required)",
-        _ if is_plasma_session() => "KDE Plasma wallpaper plugin",
+        "plasma" | "plugin" if is_kde_desktop() => "KDE Plasma wallpaper plugin (forced)",
+        _ if is_kde_desktop() => "KDE Plasma (select plugin or layer-shell backend in GUI)",
         _ => "Wayland layer-shell",
     }
 }
@@ -345,23 +359,8 @@ pub fn stop_player() {
     }
 }
 
-/// Install and enable the event-driven KWin watcher that writes `Paused` into
-/// the Plasma wallpaper config whenever a fullscreen/maximized window covers the
-/// desktop. Best-effort: never fails the GUI if KDE tooling is missing.
-pub fn ensure_kwin_policy() {
-    if !is_kde_desktop() {
-        return;
-    }
-    let installed = dirs::home_dir()
-        .map(|h| {
-            h.join(".local/share/kwin/scripts/rustpaper-policy/metadata.json")
-                .is_file()
-        })
-        .unwrap_or(false);
-    if installed {
-        return;
-    }
-    let candidate_dirs: Vec<PathBuf> = std::env::current_exe()
+fn source_plasma_dir(name: &str) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = std::env::current_exe()
         .ok()
         .and_then(|p| {
             p.parent().map(|d| {
@@ -369,25 +368,135 @@ pub fn ensure_kwin_policy() {
                     d.to_path_buf(),
                     d.join("..").join(".."),
                     d.join("..").join("..").join(".."),
+                    d.join("..").join("..").join("..").join(".."),
                 ]
             })
         })
         .unwrap_or_default();
-    let mut candidates = candidate_dirs;
     if let Ok(cwd) = std::env::current_dir() {
         candidates.push(cwd);
     }
-    let script = candidates
+    candidates
         .into_iter()
-        .map(|d| d.join("plasma/kwin-policy"))
-        .find(|p| p.join("metadata.json").is_file());
-    if let Some(script) = script {
+        .flat_map(|d| {
+            let mapped = match name {
+                "plasma-plugin" | "wallpaper/org.rustpaper.video" => {
+                    "GUI/linux/plasma-plugin".to_string()
+                }
+                "kwin-policy" => "GUI/linux/kwin-policy".to_string(),
+                other => format!("GUI/linux/{}", other),
+            };
+            [d.join(&mapped), d.join("plasma").join(name), d.join(mapped)]
+        })
+        .find(|p| p.is_dir())
+}
+
+/// Install/update the RustPaper Plasma wallpaper plugin from the source tree when present.
+/// Best-effort: never fails playback if KDE tooling is missing.
+pub fn ensure_plasma_plugin() {
+    if !is_kde_desktop() {
+        return;
+    }
+    let Some(src) = source_plasma_dir("plasma-plugin") else {
+        return;
+    };
+    let Some(home) = dirs::home_dir() else {
+        return;
+    };
+    let dst = home.join(".local/share/plasma/wallpapers/org.rustpaper.video");
+    let src_main = src.join("contents/ui/main.qml");
+    let dst_main = dst.join("contents/ui/main.qml");
+    let src_xml = src.join("contents/config/main.xml");
+    let dst_xml = dst.join("contents/config/main.xml");
+    let needs_update = match (fs::read(&src_main), fs::read(&dst_main)) {
+        (Ok(a), Ok(b)) => a != b,
+        (Ok(_), Err(_)) => true,
+        _ => false,
+    } || match (fs::read(&src_xml), fs::read(&dst_xml)) {
+        (Ok(a), Ok(b)) => a != b,
+        (Ok(_), Err(_)) => true,
+        _ => false,
+    };
+    if !needs_update {
+        return;
+    }
+    if dst.exists() {
         let _ = Command::new("kpackagetool6")
-            .args(["--type", "KWin/Script", "-i"])
-            .arg(&script)
+            .args(["--type", "Plasma/Wallpaper", "-u"])
+            .arg(&src)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
+    } else {
+        let _ = Command::new("kpackagetool6")
+            .args(["--type", "Plasma/Wallpaper", "-i"])
+            .arg(&src)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    // Fallback/manual copy for dev environments where kpackagetool6 is unavailable.
+    if fs::read(&src_main).ok() != fs::read(&dst_main).ok() {
+        let _ = fs::create_dir_all(dst.join("contents/ui"));
+        let _ = fs::create_dir_all(dst.join("contents/config"));
+        let _ = fs::copy(src.join("metadata.json"), dst.join("metadata.json"));
+        let _ = fs::copy(src_main, dst_main);
+        let _ = fs::copy(
+            src.join("contents/config/main.xml"),
+            dst.join("contents/config/main.xml"),
+        );
+    }
+}
+
+/// Install and enable the event-driven KWin watcher that writes `Paused` into
+/// the Plasma wallpaper config whenever a fullscreen/maximized window covers the
+/// desktop. Best-effort: never fails the GUI if KDE tooling is missing.
+pub fn ensure_kwin_policy() {
+    if !is_kde_desktop() {
+        return;
+    }
+    let Some(script) = source_plasma_dir("kwin-policy") else {
+        return;
+    };
+    let src_js = script.join("contents/main.js");
+    let dst = dirs::home_dir().map(|h| h.join(".local/share/kwin/scripts/rustpaper-policy"));
+    let dst_js = dst.as_ref().map(|d| d.join("contents/main.js"));
+    let needs_update = match (
+        fs::read(&src_js),
+        dst_js.as_ref().and_then(|p| fs::read(p).ok()),
+    ) {
+        (Ok(a), Some(b)) => a != b,
+        (Ok(_), None) => true,
+        _ => false,
+    };
+    if needs_update {
+        let installed = dst
+            .as_ref()
+            .map(|d| d.join("metadata.json").is_file())
+            .unwrap_or(false);
+        if installed {
+            let _ = Command::new("kpackagetool6")
+                .args(["--type", "KWin/Script", "-u"])
+                .arg(&script)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        } else {
+            let _ = Command::new("kpackagetool6")
+                .args(["--type", "KWin/Script", "-i"])
+                .arg(&script)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+        // Manual fallback copy.
+        if let Some(dst) = dst.as_ref() {
+            if fs::read(&src_js).ok() != fs::read(dst.join("contents/main.js")).ok() {
+                let _ = fs::create_dir_all(dst.join("contents"));
+                let _ = fs::copy(script.join("metadata.json"), dst.join("metadata.json"));
+                let _ = fs::copy(&src_js, dst.join("contents/main.js"));
+            }
+        }
     }
     let _ = Command::new("kwriteconfig6")
         .args([
@@ -413,9 +522,10 @@ pub fn ensure_kwin_policy() {
 /// This renders inside the real desktop layer, so desktop icons and the desktop
 /// right/left-click context menu behave normally.
 pub fn try_start_plasma_plugin(cfg: &Config) -> Result<(), String> {
-    if !is_plasma_session() {
-        return Err("Not a Plasma session".into());
+    if !is_kde_desktop() {
+        return Err("Not a KDE Plasma session".into());
     }
+    ensure_plasma_plugin();
     ensure_kwin_policy();
     // Stop any old layer-shell player first so two wallpapers don't fight.
     stop_layer_shell();
@@ -430,7 +540,7 @@ pub fn try_start_plasma_plugin(cfg: &Config) -> Result<(), String> {
 }
 
 pub fn is_autostart_enabled() -> bool {
-    if is_plasma_session() && plasma_video_running() {
+    if is_kde_desktop() && plasma_video_running() {
         return true;
     }
     Command::new("systemctl")
@@ -500,6 +610,17 @@ pub fn write_autostart(cfg: &Config, _resource_dir: Option<&Path>) -> Result<(),
     write_service(cfg)
 }
 
+fn wants_plasma(cfg: &Config) -> bool {
+    match backend_override().as_str() {
+        "layer-shell" => false,
+        "plasma" | "plugin" => true,
+        _ => matches!(
+            cfg.backend.trim().to_lowercase().as_str(),
+            "plasma" | "plugin"
+        ),
+    }
+}
+
 pub fn set_autostart(
     enabled: bool,
     cfg: &Config,
@@ -509,19 +630,24 @@ pub fn set_autostart(
         if cfg.last_video.is_empty() {
             return Err("Pick a video before enabling autostart.".into());
         }
-        if is_plasma_session() {
-            // Plasma persists the wallpaper itself. Always disable the legacy
-            // service and kill any layer-shell player so only ONE video starts
-            // on login (and it is the selected one).
+        if is_kde_desktop() && wants_plasma(cfg) {
+            // Plasma plugin mode: Plasma persists the wallpaper itself. Disable the
+            // legacy service and kill any layer-shell player so only ONE video starts.
             stop_layer_shell();
             let _ = Command::new("systemctl")
                 .args(["--user", "disable", "rustpaper.service"])
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status();
+            ensure_plasma_plugin();
+            ensure_kwin_policy();
             return plasma_apply_video(&cfg.last_video, cfg.mute);
         }
-        // Non-Plasma Wayland: exactly one systemd service with the selected video.
+        // Layer-shell mode (including KDE when av/ffmpeg/mpv backend is selected):
+        // use exactly one systemd user service with the selected video/options.
+        if is_kde_desktop() {
+            plasma_restore_image();
+        }
         let was_running = player_running().0;
         if was_running {
             stop_layer_shell();
@@ -544,7 +670,7 @@ pub fn set_autostart(
             .args(["--user", "disable", "rustpaper.service"])
             .status();
         // If running via Plasma plugin, disabling autostart means restore static wallpaper.
-        if is_plasma_session() {
+        if is_kde_desktop() && wants_plasma(cfg) {
             stop_layer_shell();
             plasma_restore_image();
         }

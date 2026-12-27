@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="gui/assets/icon.png" alt="RustPaper logo" width="140" />
+  <img src="GUI/src-tauri/icons/icon.png" alt="RustPaper logo" width="140" />
 </p>
 
 <h1 align="center">RustPaper</h1>
@@ -62,7 +62,7 @@ Verify your download against `SHA256SUMS.txt` from the same release.
 
 ## Features
 
-- Native wallpaper rendering: Wayland layer-shell on Linux (primary). Windows desktop-host rendering is experimental.
+- Native wallpaper rendering: Wayland layer-shell player on Linux (low-RAM av/ffmpeg/mpv backends) plus an optional KDE Plasma wallpaper plugin mode (keeps desktop icons/context menu). Windows desktop-host rendering is experimental.
 - Low RAM design (in-process single-threaded libav decode straight into mmap-backed SHM, no intermediate frame). Player RAM (GUI closed) is the metric that matters: layer-shell/player ~83 MB RSS / ~59 MB PSS at 1080p original speed (CPU-only), down from ~200 MB RSS / ~150 MB PSS with the external-ffmpeg backend — see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
 - Original video speed by default (`fps = 0` / `--fps 0`)
 - Optional FPS cap (for lower CPU/GPU/power use)

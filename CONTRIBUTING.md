@@ -10,9 +10,10 @@ Please keep changes focused, lightweight, and compatible with the project's low-
 
 ## Code layout
 
-- Player (`src/`): `main.rs` is only the entrypoint. CLI parsing, config, decoding, signal handling, and platform backends live in separate modules (`src/cli.rs`, `src/config.rs`, `src/decoder.rs`, `src/signal.rs`, `src/platform/wayland/`, `src/platform/windows/`).
-- GUI (`gui/src-tauri/src/`): split into `config.rs`, `commands.rs`, `player/{mod,linux,windows}.rs`, and `updater.rs` (Windows). Keep platform-specific code behind `#[cfg(...)]` modules.
-- Frontend (`gui/ui/`): plain HTML/CSS/JS, no build step.
+- Backend/player (`Backend/src/`): `main.rs` is only the entrypoint. CLI parsing, config, decoding, signal handling, and platform backends live in separate modules (`cli.rs`, `config.rs`, `decoder.rs`, `signal.rs`, `platform/linux/`, `platform/windows/`).
+- GUI host (`GUI/src-tauri/src/`): split into `config.rs`, `commands.rs`, `player/{mod,linux,windows}.rs`, and `updater.rs` (Windows). Keep platform-specific code behind `#[cfg(...)]` modules.
+- GUI frontend (`GUI/ui/`): plain HTML/CSS/JS, no build step.
+- Linux desktop integrations (`GUI/linux/`): KDE Plasma wallpaper plugin and KWin policy script.
 
 ## Before opening an issue
 
@@ -29,7 +30,7 @@ Please keep changes focused, lightweight, and compatible with the project's low-
 ### Requirements
 
 - Rust toolchain (`cargo`, `rustc`)
-- `ffmpeg` and `ffprobe` (on Windows, `ffmpeg.exe` can be bundled in `gui/src-tauri/resources/`)
+- `ffmpeg` and `ffprobe` (on Windows, `ffmpeg.exe` can be bundled in `GUI/src-tauri/resources/`)
 - For Linux GUI builds: Wayland session with `wlr-layer-shell` support and Tauri Linux dependencies (WebKitGTK 4.1 / GTK stack)
 - For Windows GUI bundling: Windows 10/11 + [Tauri CLI v2](https://v2.tauri.app/start/prerequisites/)
 
@@ -46,7 +47,7 @@ sudo pacman -S ffmpeg webkit2gtk-4.1 gtk3 base-devel
 cargo build --release -p rustpaper
 
 # GUI (Tauri)
-cargo build --release --manifest-path gui/src-tauri/Cargo.toml
+cargo build --release --manifest-path GUI/src-tauri/Cargo.toml
 ```
 
 Cross-checking the Windows player from Linux:
@@ -69,7 +70,7 @@ cargo check -p rustpaper --target x86_64-pc-windows-gnu
 - Keep PRs small and focused.
 - Explain the problem and the fix.
 - Test on the relevant platform(s) when possible.
-- Do not commit build artifacts (`target/`, `dist/`, or staged `gui/src-tauri/resources/` are ignored).
+- Do not commit build artifacts (`target/`, `dist/`, or staged `GUI/src-tauri/resources/` are ignored).
 - Update `README.md` when behavior/options change.
 
 ## Commit style

@@ -7,7 +7,7 @@ Describe what this PR changes.
 - [ ] Tested on Linux Wayland
 - [ ] Tested on Windows 10/11 (if Windows code changed)
 - [ ] `cargo build --release -p rustpaper`
-- [ ] `cargo build --release --manifest-path gui/src-tauri/Cargo.toml` (if GUI changed)
+- [ ] `cargo build --release --manifest-path GUI/src-tauri/Cargo.toml` (if GUI changed)
 
 ## Notes
 
