@@ -121,10 +121,11 @@
                 </div>
                 <select id="backendSelect" class="input select">
                   <option value="av">av (default, lowest RAM: in-process libav)</option>
-                  <option value="mpv">mpv (libmpv, GPU-oriented; needs backend-mpv build)</option>
                   <option value="ffmpeg">ffmpeg (external process, compatible)</option>
+                  <option value="mpv">mpv (libmpv, GPU-oriented; needs backend-mpv build)</option>
+                  <option value="plasma">KDE Plasma plugin (desktop icons/menu; plugin mode)</option>
                 </select>
-                <p class="help">Layer-shell/Windows player only. KDE Plasma plugin uses QtMultimedia.</p>
+                <p class="help" id="backendHelp">Layer-shell/Windows player only. KDE Plasma plugin uses QtMultimedia.</p>
               </div>
 
               <div class="field">

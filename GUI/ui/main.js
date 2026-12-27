@@ -70,13 +70,14 @@ function updateModeUi() {
   const plasma = backend === 'plasma' || backend === 'plugin';
   const ffmpeg = backend === 'ffmpeg';
   const hwField = $('hwaccelSelect').closest('.field');
-  const batteryField = $('batterySwitch').closest('.field');
-  hwField.style.opacity = plasma ? '0.5' : '1';
-  batteryField.style.opacity = plasma ? '0.5' : '1';
+  const batteryField = $('batterySwitch').closest('.toggle-row') || $('batterySwitch').parentElement;
+  if (hwField) hwField.style.opacity = plasma ? '0.5' : '1';
+  if (batteryField) batteryField.style.opacity = plasma ? '0.5' : '1';
   $('hwaccelSelect').disabled = plasma;
   $('batterySwitch').style.pointerEvents = plasma ? 'none' : '';
   $('batterySwitch').setAttribute('aria-disabled', plasma ? 'true' : 'false');
-  $('backendHelp').innerHTML = plasma
+  const help = $('backendHelp');
+  if (help) help.innerHTML = plasma
     ? '<code>plasma</code> uses the KDE wallpaper plugin (keeps desktop icons/context menu). It ignores RustPaper decoder backend, hwaccel, and pause-on-battery; pause-on-cover is handled by the KWin policy script.'
     : (ffmpeg
       ? '<code>ffmpeg</code> uses the external ffmpeg process fallback (higher RAM). GUI RAM is irrelevant (close GUI after applying).'
@@ -127,8 +128,8 @@ async function loadSystemInfo() {
     outputs = outs || [];
     appInfo = info;
     if (isWindows()) {
-      $('backendSelect').closest('.field').style.display = 'none';
-      $('hwaccelSelect').closest('.field').style.display = 'none';
+      const bf = $('backendSelect').closest('.field'); if (bf) bf.style.display = 'none';
+      const hf = $('hwaccelSelect').closest('.field'); if (hf) hf.style.display = 'none';
     }
     $('sideVersion').textContent = `v${info.version}`;
     const mode = (state.config?.backend || 'av').trim();
