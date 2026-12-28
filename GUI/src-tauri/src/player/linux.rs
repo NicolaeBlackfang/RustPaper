@@ -585,10 +585,15 @@ fn unit_contents(cfg: &Config) -> String {
     if !backend.is_empty() {
         exec.push_str(&format!(" --backend {}", backend));
     }
+    // `WantedBy=graphical-session.target` is what actually makes systemd wait for
+    // the compositor/desktop session. `After=` alone is ignored when the service
+    // is wanted by `default.target`, which starts long before Wayland is ready.
     format!(
-        "[Unit]\nDescription=RustPaper live video wallpaper\nAfter=graphical-session.target\n\n\
-         [Service]\nType=simple\n{}\nRestart=on-failure\nRestartSec=1\n\n\
-         [Install]\nWantedBy=default.target\n",
+        "[Unit]\nDescription=RustPaper live video wallpaper\nAfter=graphical-session.target\n\
+         PartOf=graphical-session.target\n\
+         StartLimitIntervalSec=60s\nStartLimitBurst=10\n\n\
+         [Service]\nType=simple\n{}\nRestart=on-failure\nRestartSec=2\n\n\
+         [Install]\nWantedBy=graphical-session.target\n",
         exec
     )
 }
@@ -598,11 +603,45 @@ fn write_service(cfg: &Config) -> Result<(), String> {
         .unwrap_or_else(|| PathBuf::from("."))
         .join("systemd/user");
     fs::create_dir_all(&service_dir).map_err(|e| e.to_string())?;
+
+    // Migrate existing installations that were enabled under `default.target`
+    // (and therefore started before the compositor) to `graphical-session.target`.
+    let was_enabled = Command::new("systemctl")
+        .args(["--user", "is-enabled", "rustpaper.service"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .output()
+        .map(|o| {
+            matches!(
+                String::from_utf8_lossy(&o.stdout).trim(),
+                "enabled" | "enabled-runtime"
+            )
+        })
+        .unwrap_or(false);
+    if was_enabled {
+        let _ = Command::new("systemctl")
+            .args(["--user", "disable", "rustpaper.service"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let old_link = service_dir.join("default.target.wants/rustpaper.service");
+    if old_link.symlink_metadata().is_ok() {
+        let _ = fs::remove_file(old_link);
+    }
+
     fs::write(service_dir.join("rustpaper.service"), unit_contents(cfg))
         .map_err(|e| e.to_string())?;
     let _ = Command::new("systemctl")
         .args(["--user", "daemon-reload"])
         .status();
+    if was_enabled {
+        let _ = Command::new("systemctl")
+            .args(["--user", "enable", "rustpaper.service"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
     Ok(())
 }
 
